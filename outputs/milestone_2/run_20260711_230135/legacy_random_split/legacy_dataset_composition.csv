@@ -1,0 +1,2 @@
+n_total_before_exclusion,n_attack_before_exclusion,n_final_test_excluded,n_attack_after_exclusion,n_normal_after_exclusion,n_normal_downsampled,final_attack_ratio
+223625,1979,69652,1248,150497,30000,0.039938556067588324

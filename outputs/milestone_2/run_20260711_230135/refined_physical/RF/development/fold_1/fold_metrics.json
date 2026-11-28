@@ -1,0 +1,25 @@
+{
+  "attack_f1": 0.02127659574468085,
+  "pr_auc": 0.010556232940017354,
+  "attack_precision": 0.01564537157757497,
+  "attack_recall": 0.0332409972299169,
+  "fnr": 0.9667590027700831,
+  "fpr": 0.02158437919894794,
+  "balanced_accuracy": 0.5058283090154845,
+  "accuracy": 0.9687606112054329,
+  "macro_f1": 0.5027017899358325,
+  "weighted_f1": 0.9742914156435089,
+  "roc_auc": 0.5062803808125793,
+  "confusion_matrix": {
+    "tn": 34224,
+    "fp": 755,
+    "fn": 349,
+    "tp": 12
+  },
+  "fold_id": 1,
+  "threshold_tau_k": 0.07,
+  "scale_pos_weight": 176.72527472527472,
+  "n_train_rows": 80865,
+  "n_val_rows": 35340,
+  "retained_features_count": 34
+}

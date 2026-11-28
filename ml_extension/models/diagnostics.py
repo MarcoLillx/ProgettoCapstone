@@ -265,7 +265,13 @@ def verify_sanity_checks(
     logger.info("Executing 7 mandatory sanity checks on run: %s", run_dir)
     report: dict[str, Any] = {"all_passed": True, "checks": {}}
 
+    _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
     df_split_path = canonical_parquet_path.parent.parent / "splits" / "chronological_grouped_v2" / "canonical_split.csv"
+    if not df_split_path.exists():
+        df_split_path = canonical_parquet_path.parent / "splits" / "chronological_grouped_v2" / "canonical_split.csv"
+    if not df_split_path.exists():
+        df_split_path = _PROJECT_ROOT / "dataset" / "splits" / "chronological_grouped_v2" / "canonical_split.csv"
+
     final_test_ids = set()
     expected_dev_sample_ids: set[int] | None = None
     sid_to_cg: dict[int, str] = {}
@@ -292,10 +298,12 @@ def verify_sanity_checks(
     fold_overlap_violations = 0
     fold_no_attack_violations = 0
     forbidden_feature_violations = 0
-    forbidden_columns = {"binary_label", "sample_id", "timestamp_raw", "P1SA1", "Plant"} | {f"PLC{i}" for i in range(1, 7)}
+    forbidden_columns = {"binary_label", "sample_id", "timestamp_raw", "P1SA1", "Plant", "Attack Id", "Intent"} | {f"PLC{i}" for i in range(1, 7)}
 
-    project_root = canonical_parquet_path.parent.parent.parent
-    data_yaml_path = project_root / "configs" / "data.yaml"
+    data_yaml_path = canonical_parquet_path.parent.parent.parent / "configs" / "data.yaml"
+    if not data_yaml_path.exists():
+        data_yaml_path = _PROJECT_ROOT / "configs" / "data.yaml"
+
     if data_yaml_path.exists():
         try:
             with open(data_yaml_path, encoding="utf-8") as f:
@@ -303,9 +311,9 @@ def verify_sanity_checks(
             feats_cfg = data_cfg.get("features", {})
             for k in ("audit_metadata", "direct_leakage", "potentially_indirect_leakage", "ambiguous_audit_only"):
                 forbidden_columns.update(feats_cfg.get(k, []))
-            fs_path = project_root / data_cfg.get("output", {}).get("manifests_dir", "dataset/manifests") / "feature_schema.csv"
+            fs_path = data_yaml_path.parent.parent / data_cfg.get("output", {}).get("manifests_dir", "dataset/manifests") / "feature_schema.csv"
             if not fs_path.exists():
-                fs_path = project_root / "dataset" / "manifests" / "feature_schema.csv"
+                fs_path = _PROJECT_ROOT / "dataset" / "manifests" / "feature_schema.csv"
             if fs_path.exists():
                 fs_df = pd.read_csv(fs_path)
                 forbidden_columns.update(fs_df.loc[fs_df["allowed_as_model_feature"] == False, "feature_name"].tolist())
