@@ -48,3 +48,4 @@ Thumbs.db
 # --- Altro ---
 milestone_1_data_layer.md
 .pytest_cache/
+outputs/
