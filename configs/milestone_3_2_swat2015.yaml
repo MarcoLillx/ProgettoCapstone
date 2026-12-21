@@ -1,0 +1,117 @@
+# ml_extension - Milestone 3.2C SWaT 2015 Classical ML Benchmark Configuration
+# =================================================================================
+# Strictly isolated from frozen CISS 2020-OL configs and outputs.
+# Reuses Milestone 3 classical grids, weighting policy, and fold-local preprocessing
+# (without correlation-based refinement) on Split S1 full_51_physical.
+
+milestone: "3.2C"
+dataset_id: "swat_2015_blocks_ad_canonical"
+data_config_path: "configs/data_swat2015.yaml"
+strategy: "swat2015_s1_chronological_grouped"
+seed: 42
+
+feature_configs:
+  - "full_51_physical"
+
+excluded_physical_features:
+  - "timestamp_raw"
+
+cv:
+  requested_k: "auto"
+  selection_rule: "largest_feasible"
+
+allowed_partitions:
+  phase_1: ["development"]
+  phase_2: ["development", "attack_validation"]
+  forbidden: ["final_test"]
+
+active_classifiers:
+  - "LogReg"
+  - "DT"
+  - "RF"
+  - "XGB"
+
+enable_transformer: false
+generate_plots: false
+
+# Exact Milestone 3 base classical hyperparameters & weighting policy
+classifiers:
+  LogReg:
+    max_iter: 2000
+    class_weight: "balanced"
+    solver: "lbfgs"
+  DT:
+    max_depth: 15
+    min_samples_leaf: 10
+    class_weight: "balanced"
+  RF:
+    n_estimators: 100
+    min_samples_leaf: 10
+    class_weight: "balanced"
+    n_jobs: -1
+  XGB:
+    n_estimators: 100
+    max_depth: 6
+    learning_rate: 0.1
+    reg_lambda: 1.0
+    eval_metric: "logloss"
+    n_jobs: -1
+
+# Exact Milestone 3 classical parameter grids (13 configs x 5 folds = 65 fits)
+grid_search:
+  selection_metric: "mean_cv_pr_auc"
+  param_grids:
+    LogReg:
+      C: [0.01, 0.1, 1.0]
+    DT:
+      max_depth: [5, 10, 15]
+      min_samples_leaf: [10]
+    RF:
+      n_estimators: [100]
+      max_depth: [10, 20, null]
+      min_samples_leaf: [10]
+    XGB:
+      n_estimators: [100]
+      max_depth: [3, 6]
+      learning_rate: [0.05, 0.1]
+
+# Learning curves at 25%, 50%, 100% (4 classifiers x 3 fractions x 5 folds = 60 fits)
+learning_curves:
+  fractions: [0.25, 0.5, 1.0]
+
+statistical_analysis:
+  alpha: 0.05
+  correction: "holm"
+  run_legacy_repeated_comparison: false
+
+# Fold-local preprocessing without correlation-based refinement
+preprocessing:
+  missing_sentinels: ["", "None", "NaN", "nan", "none", "null"]
+  raise_on_unexpected_non_numeric: true
+  drop_allnonfinite_training_cols: true
+  correlation_filtering_enabled: false
+
+threshold_calibration:
+  method: "precision_recall_curve"
+  tie_break_order:
+    - "max_f1"
+    - "lower_fnr"
+    - "lower_fpr"
+    - "higher_threshold"
+
+evaluation:
+  primary_ranking_metric: "cross_fitted_attack_f1"
+  deployment_diagnostic: "pooled_oof_calibrated_f1"
+  retrospective_fpr_budgets: [0.001, 0.01, 0.05]
+  validation_ep22_excluded_id: "SWAT15_EP_22"
+
+expected_workload:
+  grid_search_fits: 65
+  phase_1_inner_fits: 80
+  phase_1_outer_fits: 20
+  phase_2_fits: 4
+  learning_curve_fits: 60
+  total_nominal_fits: 229
+
+output:
+  base_dir: "outputs/milestone_3_2/classical_benchmark"
