@@ -1,0 +1,41 @@
+# Milestone 3.3 — Methodology Freeze & Final Clean Evaluation Configuration
+# Evaluates all 10 frozen SWaT 2015 configurations from Milestone 3.2D once on
+# the sealed final_test partition without retraining, recalibrating, or re-ranking.
+
+milestone: "3.3"
+dataset_id: "swat_2015_blocks_ad_canonical"
+seed: 42
+
+data_config_path: "configs/data_swat2015.yaml"
+strategy: "swat2015_s1_chronological_grouped"
+
+upstream_frozen_run:
+  milestone_3_2d_dir: "outputs/milestone_3_2/transformer_and_refinement"
+  require_diagnostics_passed: true
+  verify_m32d_checksums: true
+  expected_canonical_byte_hash: "b80d0f69ce95709a30893665db47c4f7ee56b20d49c78ea14cbb97c2ce4fd3e3"
+  expected_split_content_hash: "f1792805f8c3ed8bba65df1596d9a2fca8670b2cd4d97fc1aa423a50e14bb34b"
+
+excluded_physical_features:
+  - "timestamp_raw"
+
+feature_configs:
+  - "full_physical"
+  - "refined_physical"
+
+classifiers:
+  - "LogReg"
+  - "DT"
+  - "RF"
+  - "XGB"
+  - "FeatureTokenTransformer"
+
+evaluation:
+  retrospective_fpr_budgets: [0.001, 0.01, 0.05]
+  retrospective_diagnostic_only: true
+  preserve_development_ranking: true
+
+generate_plots: false
+
+output:
+  base_dir: "outputs/milestone_3_3"
