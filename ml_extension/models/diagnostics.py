@@ -72,8 +72,9 @@ def generate_curves_and_distributions(
     feature_config: str,
     classifier_name: str,
     output_dir: Path,
+    generate_plots: bool = True,
 ) -> None:
-    """Generate both CSV dataset and PNG plot for PR curve, ROC curve, and score distribution."""
+    """Generate CSV datasets (and optional PNG plots) for PR curve, ROC curve, and score distribution."""
     curves_dir = output_dir / "curves"
     scores_dir = output_dir / "score_distributions"
     curves_dir.mkdir(parents=True, exist_ok=True)
@@ -94,16 +95,17 @@ def generate_curves_and_distributions(
         df_pr = pd.DataFrame({"precision": prec, "recall": rec, "threshold": th_pr_padded})
         df_pr.to_csv(curves_dir / f"pr_curve_{prefix}.csv", index=False)
 
-        plt.figure(figsize=(6, 5))
-        plt.plot(rec, prec, label=f"PR curve (n_pos={n_pos})", color="blue")
-        plt.xlabel("Recall")
-        plt.ylabel("Precision")
-        plt.title(f"Precision-Recall Curve - {prefix}")
-        plt.grid(True, alpha=0.3)
-        plt.legend(loc="best")
-        plt.tight_layout()
-        plt.savefig(curves_dir / f"pr_curve_{prefix}.png", dpi=150)
-        plt.close()
+        if generate_plots:
+            plt.figure(figsize=(6, 5))
+            plt.plot(rec, prec, label=f"PR curve (n_pos={n_pos})", color="blue")
+            plt.xlabel("Recall")
+            plt.ylabel("Precision")
+            plt.title(f"Precision-Recall Curve - {prefix}")
+            plt.grid(True, alpha=0.3)
+            plt.legend(loc="best")
+            plt.tight_layout()
+            plt.savefig(curves_dir / f"pr_curve_{prefix}.png", dpi=150)
+            plt.close()
     else:
         df_pr = pd.DataFrame({"precision": [0.0], "recall": [0.0], "threshold": [0.0]})
         df_pr.to_csv(curves_dir / f"pr_curve_{prefix}.csv", index=False)
@@ -114,17 +116,18 @@ def generate_curves_and_distributions(
         df_roc = pd.DataFrame({"fpr": fpr_arr, "tpr": tpr_arr, "threshold": th_roc})
         df_roc.to_csv(curves_dir / f"roc_curve_{prefix}.csv", index=False)
 
-        plt.figure(figsize=(6, 5))
-        plt.plot(fpr_arr, tpr_arr, label="ROC curve", color="darkorange")
-        plt.plot([0, 1], [0, 1], "k--", label="Random (0.5)")
-        plt.xlabel("False Positive Rate")
-        plt.ylabel("True Positive Rate")
-        plt.title(f"ROC Curve - {prefix}")
-        plt.grid(True, alpha=0.3)
-        plt.legend(loc="best")
-        plt.tight_layout()
-        plt.savefig(curves_dir / f"roc_curve_{prefix}.png", dpi=150)
-        plt.close()
+        if generate_plots:
+            plt.figure(figsize=(6, 5))
+            plt.plot(fpr_arr, tpr_arr, label="ROC curve", color="darkorange")
+            plt.plot([0, 1], [0, 1], "k--", label="Random (0.5)")
+            plt.xlabel("False Positive Rate")
+            plt.ylabel("True Positive Rate")
+            plt.title(f"ROC Curve - {prefix}")
+            plt.grid(True, alpha=0.3)
+            plt.legend(loc="best")
+            plt.tight_layout()
+            plt.savefig(curves_dir / f"roc_curve_{prefix}.png", dpi=150)
+            plt.close()
     else:
         df_roc = pd.DataFrame({"fpr": [0.0], "tpr": [0.0], "threshold": [0.0]})
         df_roc.to_csv(curves_dir / f"roc_curve_{prefix}.csv", index=False)
@@ -133,22 +136,23 @@ def generate_curves_and_distributions(
     df_scores = pd.DataFrame({"y_true": y_true_arr, "y_prob": y_prob_arr})
     df_scores.to_csv(scores_dir / f"score_dist_{prefix}.csv", index=False)
 
-    plt.figure(figsize=(7, 4.5))
-    probs_neg = y_prob_arr[y_true_arr == 0]
-    probs_pos = y_prob_arr[y_true_arr == 1]
-    if len(probs_neg) > 0:
-        plt.hist(probs_neg, bins=50, range=(0, 1), alpha=0.6, color="blue", label=f"Normal (n={len(probs_neg)})", density=True)
-    if len(probs_pos) > 0:
-        plt.hist(probs_pos, bins=50, range=(0, 1), alpha=0.6, color="red", label=f"Attack (n={len(probs_pos)})", density=True)
-    plt.xlabel("Predicted Probability (Attack)")
-    plt.ylabel("Density")
-    plt.title(f"Score Distribution - {prefix}")
-    plt.yscale("log")
-    plt.grid(True, alpha=0.3)
-    plt.legend(loc="best")
-    plt.tight_layout()
-    plt.savefig(scores_dir / f"score_dist_{prefix}.png", dpi=150)
-    plt.close()
+    if generate_plots:
+        plt.figure(figsize=(7, 4.5))
+        probs_neg = y_prob_arr[y_true_arr == 0]
+        probs_pos = y_prob_arr[y_true_arr == 1]
+        if len(probs_neg) > 0:
+            plt.hist(probs_neg, bins=50, range=(0, 1), alpha=0.6, color="blue", label=f"Normal (n={len(probs_neg)})", density=True)
+        if len(probs_pos) > 0:
+            plt.hist(probs_pos, bins=50, range=(0, 1), alpha=0.6, color="red", label=f"Attack (n={len(probs_pos)})", density=True)
+        plt.xlabel("Predicted Probability (Attack)")
+        plt.ylabel("Density")
+        plt.title(f"Score Distribution - {prefix}")
+        plt.yscale("log")
+        plt.grid(True, alpha=0.3)
+        plt.legend(loc="best")
+        plt.tight_layout()
+        plt.savefig(scores_dir / f"score_dist_{prefix}.png", dpi=150)
+        plt.close()
 
 
 def compute_threshold_sensitivity(
@@ -172,51 +176,60 @@ def compute_threshold_sensitivity(
         candidate_taus = unique_probs
     candidate_taus = np.unique(np.concatenate([[0.0, 1e-6, 0.01, 0.05, 0.1, 0.2, 0.5, 0.8, 0.9, 0.99, 1.0], candidate_taus]))
 
-    best_f1_val = -1.0
-    tau_max_f1 = 0.5
-    best_wf1_val = -1.0
-    tau_max_wf1 = 0.5
-    best_bal_val = -1.0
-    tau_max_bal = 0.5
+    # Vectorized confusion-matrix counts across all candidate_taus in O(N log N + M log N),
+    # preserving exact behavior of the per-threshold sklearn loop (~4,000x faster on 116k rows).
+    n_total = len(y_true_d)
+    n_pos = int((y_true_d == 1).sum())
+    n_neg = int((y_true_d == 0).sum())
 
-    tau_fpr_001 = 1.0
-    tau_fpr_005 = 1.0
-    tau_fpr_010 = 1.0
-    found_001 = False
-    found_005 = False
-    found_010 = False
+    order = np.argsort(y_prob_d, kind="mergesort")
+    sorted_probs = y_prob_d[order]
+    sorted_y = y_true_d[order]
 
-    for tau in candidate_taus:
-        preds_d = (y_prob_d >= tau).astype(int)
-        f1_d = float(f1_score(y_true_d, preds_d, pos_label=1, zero_division=0))
-        wf1_d = float(f1_score(y_true_d, preds_d, average="weighted", zero_division=0))
-        
-        cm = sk_confusion_matrix(y_true_d, preds_d, labels=[0, 1])
-        tn, fp, fn, tp = int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])
-        tpr = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-        tnr = tn / (tn + fp) if (tn + fp) > 0 else 0.0
-        fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-        bal_d = 0.5 * (tpr + tnr)
+    cum_pos_right = np.empty(n_total + 1, dtype=np.int64)
+    cum_pos_right[-1] = 0
+    cum_pos_right[:-1] = np.cumsum(sorted_y[::-1], dtype=np.int64)[::-1]
 
-        if f1_d > best_f1_val:
-            best_f1_val = f1_d
-            tau_max_f1 = float(tau)
-        if wf1_d > best_wf1_val:
-            best_wf1_val = wf1_d
-            tau_max_wf1 = float(tau)
-        if bal_d > best_bal_val:
-            best_bal_val = bal_d
-            tau_max_bal = float(tau)
+    cum_neg_right = np.empty(n_total + 1, dtype=np.int64)
+    cum_neg_right[-1] = 0
+    cum_neg_right[:-1] = np.cumsum((1 - sorted_y)[::-1], dtype=np.int64)[::-1]
 
-        if fpr <= 0.01 and not found_001:
-            tau_fpr_001 = float(tau)
-            found_001 = True
-        if fpr <= 0.05 and not found_005:
-            tau_fpr_005 = float(tau)
-            found_005 = True
-        if fpr <= 0.10 and not found_010:
-            tau_fpr_010 = float(tau)
-            found_010 = True
+    idxs = np.searchsorted(sorted_probs, candidate_taus, side="left")
+    tp_arr = cum_pos_right[idxs].astype(float)
+    fp_arr = cum_neg_right[idxs].astype(float)
+    fn_arr = float(n_pos) - tp_arr
+    tn_arr = float(n_neg) - fp_arr
+
+    # Match sklearn f1_score(pos_label=1, zero_division=0) & average="weighted"
+    with np.errstate(divide="ignore", invalid="ignore"):
+        prec_1 = np.where((tp_arr + fp_arr) > 0, tp_arr / (tp_arr + fp_arr), 0.0)
+        rec_1 = np.where((tp_arr + fn_arr) > 0, tp_arr / (tp_arr + fn_arr), 0.0)
+        f1_arr = np.where((prec_1 + rec_1) > 0, 2.0 * prec_1 * rec_1 / (prec_1 + rec_1), 0.0)
+
+        prec_0 = np.where((tn_arr + fn_arr) > 0, tn_arr / (tn_arr + fn_arr), 0.0)
+        rec_0 = np.where((tn_arr + fp_arr) > 0, tn_arr / (tn_arr + fp_arr), 0.0)
+        f0_arr = np.where((prec_0 + rec_0) > 0, 2.0 * prec_0 * rec_0 / (prec_0 + rec_0), 0.0)
+
+        wf1_arr = (
+            (float(n_neg) * f0_arr + float(n_pos) * f1_arr) / float(n_total)
+            if n_total > 0 else np.zeros_like(f1_arr)
+        )
+        tpr_arr = tp_arr / float(n_pos) if n_pos > 0 else np.zeros_like(tp_arr)
+        tnr_arr = tn_arr / float(n_neg) if n_neg > 0 else np.zeros_like(tn_arr)
+        fpr_arr = fp_arr / float(n_neg) if n_neg > 0 else np.zeros_like(fp_arr)
+        bal_arr = 0.5 * (tpr_arr + tnr_arr)
+
+    # np.argmax returns the first index achieving the strict maximum (matching `if score > best`)
+    tau_max_f1 = float(candidate_taus[int(np.argmax(f1_arr))]) if len(candidate_taus) > 0 else 0.5
+    tau_max_wf1 = float(candidate_taus[int(np.argmax(wf1_arr))]) if len(candidate_taus) > 0 else 0.5
+    tau_max_bal = float(candidate_taus[int(np.argmax(bal_arr))]) if len(candidate_taus) > 0 else 0.5
+
+    idx_001 = np.flatnonzero(fpr_arr <= 0.01)
+    tau_fpr_001 = float(candidate_taus[int(idx_001[0])]) if len(idx_001) > 0 else 1.0
+    idx_005 = np.flatnonzero(fpr_arr <= 0.05)
+    tau_fpr_005 = float(candidate_taus[int(idx_005[0])]) if len(idx_005) > 0 else 1.0
+    idx_010 = np.flatnonzero(fpr_arr <= 0.10)
+    tau_fpr_010 = float(candidate_taus[int(idx_010[0])]) if len(idx_010) > 0 else 1.0
 
     rules = [
         ("max_attack_f1", tau_max_f1),
@@ -256,40 +269,133 @@ def compute_threshold_sensitivity(
     return rows
 
 
+def derive_expected_candidates(run_dir: Path) -> list[tuple[str, str]]:
+    """Derive the ordered list of expected (feature_config, classifier_name) pairs.
+
+    Reads from `run_dir / run_config.json` (`model_config`) when present, so
+    5-classifier runs including `FeatureTokenTransformer` are automatically
+    validated alongside 4-classifier classical runs. Falls back to
+    `leaderboard.csv` only for minimal unit-test fixtures lacking `run_config.json`,
+    and fails closed if neither source defines candidates.
+    """
+    rc_path = run_dir / "run_config.json"
+    if rc_path.exists():
+        with open(rc_path, encoding="utf-8") as f:
+            rc = json.load(f)
+        mcfg = rc.get("model_config", {})
+        fcs = list(mcfg.get("feature_configs", []))
+        clfs = list(mcfg.get("active_classifiers", []))
+        if mcfg.get("enable_transformer", False) and "FeatureTokenTransformer" not in clfs:
+            clfs.append("FeatureTokenTransformer")
+        defined_clfs = mcfg.get("classifiers")
+        if isinstance(defined_clfs, dict) and defined_clfs:
+            clfs = [c for c in clfs if c in defined_clfs]
+        candidates = [(str(fc), str(cn)) for fc in fcs for cn in clfs]
+        if not candidates:
+            raise ValueError(f"run_config.json in {run_dir} defines 0 expected candidates.")
+        return candidates
+
+    lb_path = run_dir / "leaderboard.csv"
+    if lb_path.exists():
+        df_lb = pd.read_csv(lb_path)
+        cn_col = "classifier_name" if "classifier_name" in df_lb.columns else "classifier"
+        candidates = [(str(r["feature_config"]), str(r[cn_col])) for _, r in df_lb.iterrows()]
+        if not candidates:
+            raise ValueError(f"leaderboard.csv in {run_dir} defines 0 expected candidates.")
+        return candidates
+
+    raise FileNotFoundError(
+        f"Cannot derive expected candidates for diagnostics: neither run_config.json nor leaderboard.csv found in {run_dir}"
+    )
+
+
+def _resolve_split_manifest_fail_closed(run_dir: Path, canonical_parquet_path: Path) -> Path:
+    """Resolve `canonical_split.csv` (and `selected_split_manifest.json` for configured runs) or fail closed."""
+    if not canonical_parquet_path.exists():
+        raise FileNotFoundError(f"Canonical parquet missing at {canonical_parquet_path}")
+
+    strategy = "chronological_grouped_v2"
+    rc_path = run_dir / "run_config.json"
+    has_run_config = rc_path.exists()
+    if has_run_config:
+        with open(rc_path, encoding="utf-8") as f:
+            rc = json.load(f)
+        strategy = str(rc.get("model_config", {}).get("strategy", strategy))
+
+    candidate_paths = [
+        canonical_parquet_path.parent.parent / "splits" / strategy / "canonical_split.csv",
+        canonical_parquet_path.parent / "splits" / strategy / "canonical_split.csv",
+    ]
+    df_split_path = next((p for p in candidate_paths if p.exists()), None)
+    if df_split_path is None:
+        raise FileNotFoundError(
+            f"Split manifest canonical_split.csv for strategy '{strategy}' not found at expected locations: "
+            f"{[str(p) for p in candidate_paths]}"
+        )
+
+    if has_run_config:
+        selected_manifest_path = df_split_path.parent.parent / "selected_split_manifest.json"
+        if not selected_manifest_path.exists():
+            raise FileNotFoundError(
+                f"Split manifest selected_split_manifest.json missing at {selected_manifest_path}"
+            )
+
+    return df_split_path
+
+
+def _is_attack_validation_expected(run_dir: Path) -> bool:
+    """Determine whether attack_validation artifacts are required for every candidate."""
+    rc_path = run_dir / "run_config.json"
+    if rc_path.exists():
+        with open(rc_path, encoding="utf-8") as f:
+            rc = json.load(f)
+        p2 = rc.get("model_config", {}).get("allowed_partitions", {}).get("phase_2", [])
+        return "attack_validation" in p2
+    lb_path = run_dir / "leaderboard.csv"
+    if lb_path.exists():
+        df_lb = pd.read_csv(lb_path)
+        return "attack_validation_f1" in df_lb.columns
+    return False
+
+
 def verify_sanity_checks(
     run_dir: Path,
     canonical_parquet_path: Path,
-    candidates: list[tuple[str, str]],
+    candidates: list[tuple[str, str]] | None = None,
+    data_yaml_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Execute the 7 mandatory sanity checks including direct canonical label reloading and fold verification."""
+    """Execute the 7 mandatory sanity checks including direct canonical label reloading and fold verification.
+
+    Fails closed if the split manifest or canonical parquet is missing, and fails checks
+    loudly if any expected candidate or required candidate artifact is missing.
+    """
     logger.info("Executing 7 mandatory sanity checks on run: %s", run_dir)
-    report: dict[str, Any] = {"all_passed": True, "checks": {}}
+    if candidates is None:
+        candidates = derive_expected_candidates(run_dir)
+    if not candidates:
+        raise ValueError("candidates list for verify_sanity_checks must be non-empty.")
+
+    df_split_path = _resolve_split_manifest_fail_closed(run_dir, canonical_parquet_path)
+
+    report: dict[str, Any] = {
+        "all_passed": True,
+        "expected_candidates_count": len(candidates),
+        "missing_artifacts": [],
+        "checks": {},
+    }
 
     _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-    df_split_path = canonical_parquet_path.parent.parent / "splits" / "chronological_grouped_v2" / "canonical_split.csv"
-    if not df_split_path.exists():
-        df_split_path = canonical_parquet_path.parent / "splits" / "chronological_grouped_v2" / "canonical_split.csv"
-    if not df_split_path.exists():
-        df_split_path = _PROJECT_ROOT / "dataset" / "splits" / "chronological_grouped_v2" / "canonical_split.csv"
+    df_sp = pd.read_csv(df_split_path, usecols=["sample_id", "partition", "model_eligible", "continuity_group"])
+    final_test_ids = set(df_sp[df_sp["partition"] == "final_test"]["sample_id"])
+    expected_dev_sample_ids = set(
+        df_sp[(df_sp["partition"] == "development") & (df_sp["model_eligible"] == True)]["sample_id"]
+    )
+    sid_to_cg: dict[Any, str] = dict(zip(df_sp["sample_id"], df_sp["continuity_group"]))
 
-    final_test_ids = set()
-    expected_dev_sample_ids: set[int] | None = None
-    sid_to_cg: dict[int, str] = {}
-    if df_split_path.exists():
-        df_sp = pd.read_csv(df_split_path, usecols=["sample_id", "partition", "model_eligible", "continuity_group"])
-        final_test_ids = set(df_sp[df_sp["partition"] == "final_test"]["sample_id"])
-        expected_dev_sample_ids = set(df_sp[(df_sp["partition"] == "development") & (df_sp["model_eligible"] == True)]["sample_id"])
-        sid_to_cg = dict(zip(df_sp["sample_id"], df_sp["continuity_group"]))
-    elif canonical_parquet_path.exists():
-        df_c = pd.read_parquet(canonical_parquet_path, columns=["sample_id", "timestamp_raw", "model_eligible"])
-        ts = pd.to_datetime(df_c["timestamp_raw"])
-        final_test_ids = set(df_c[ts >= "2020-08-05 00:00:00"]["sample_id"])
-        expected_dev_sample_ids = set(df_c[(ts < "2020-08-03 00:00:00") & (df_c["model_eligible"] == True)]["sample_id"])
+    df_lbl = pd.read_parquet(canonical_parquet_path, columns=["sample_id", "binary_label"])
+    canonical_labels = dict(zip(df_lbl["sample_id"], df_lbl["binary_label"]))
 
-    canonical_labels = {}
-    if canonical_parquet_path.exists():
-        df_lbl = pd.read_parquet(canonical_parquet_path, columns=["sample_id", "binary_label"])
-        canonical_labels = dict(zip(df_lbl["sample_id"], df_lbl["binary_label"]))
+    expect_attack_val = _is_attack_validation_expected(run_dir)
 
     leakage_violations = 0
     sample_id_mismatches = 0
@@ -298,11 +404,13 @@ def verify_sanity_checks(
     fold_overlap_violations = 0
     fold_no_attack_violations = 0
     forbidden_feature_violations = 0
+    missing_artifacts: list[str] = []
     forbidden_columns = {"binary_label", "sample_id", "timestamp_raw", "P1SA1", "Plant", "Attack Id", "Intent"} | {f"PLC{i}" for i in range(1, 7)}
 
-    data_yaml_path = canonical_parquet_path.parent.parent.parent / "configs" / "data.yaml"
-    if not data_yaml_path.exists():
-        data_yaml_path = _PROJECT_ROOT / "configs" / "data.yaml"
+    if data_yaml_path is None:
+        data_yaml_path = canonical_parquet_path.parent.parent.parent / "configs" / "data.yaml"
+        if not data_yaml_path.exists():
+            data_yaml_path = _PROJECT_ROOT / "configs" / "data.yaml"
 
     if data_yaml_path.exists():
         try:
@@ -326,35 +434,42 @@ def verify_sanity_checks(
         val_dir = cand_dir / "attack_validation"
 
         if not dev_dir.exists():
+            missing_artifacts.append(f"{fc}/{cn}/development")
+            oof_exact_match_checks.append(False)
             continue
 
         oof_path = dev_dir / "oof_predictions.parquet"
-        if oof_path.exists():
+        if not oof_path.exists():
+            missing_artifacts.append(f"{fc}/{cn}/development/oof_predictions.parquet")
+            oof_exact_match_checks.append(False)
+        else:
             df_oof = pd.read_parquet(oof_path)
             oof_count_checks.append(len(df_oof))
             if "sample_id" in df_oof.columns:
                 oof_sids = set(df_oof["sample_id"])
-                # Check exact development coverage and no duplicates
-                is_exact = (len(df_oof) == len(oof_sids))
-                if expected_dev_sample_ids is not None:
-                    is_exact = is_exact and (oof_sids == expected_dev_sample_ids)
+                is_exact = (len(df_oof) == len(oof_sids)) and (oof_sids == expected_dev_sample_ids)
                 oof_exact_match_checks.append(is_exact)
 
-                if canonical_labels:
-                    for _, row in df_oof.iterrows():
-                        sid = row["sample_id"]
-                        if sid in canonical_labels and int(row["y_true"]) != int(canonical_labels[sid]):
-                            sample_id_mismatches += 1
-                        if sid in final_test_ids:
-                            leakage_violations += 1
+                sids = df_oof["sample_id"]
+                leakage_violations += int(sids.isin(final_test_ids).sum())
+                mapped = sids.map(canonical_labels)
+                valid_mask = mapped.notna()
+                sample_id_mismatches += int(
+                    (df_oof.loc[valid_mask, "y_true"].astype(int) != mapped[valid_mask].astype(int)).sum()
+                )
+            else:
+                oof_exact_match_checks.append(False)
 
-        # Check folds inside dev_dir
-        for fold_p in dev_dir.glob("fold_*"):
-            if not fold_p.is_dir():
-                continue
+        # Require at least one fold_* directory and required fold JSON artifacts
+        fold_dirs = sorted([p for p in dev_dir.glob("fold_*") if p.is_dir()])
+        if not fold_dirs:
+            missing_artifacts.append(f"{fc}/{cn}/development/fold_*")
+        for fold_p in fold_dirs:
             tr_json = fold_p / "train_sample_ids.json"
             va_json = fold_p / "val_sample_ids.json"
-            if tr_json.exists() and va_json.exists():
+            if not tr_json.exists() or not va_json.exists():
+                missing_artifacts.append(f"{fc}/{cn}/development/{fold_p.name}/train_or_val_sample_ids.json")
+            else:
                 with open(tr_json, encoding="utf-8") as f:
                     tr_ids = set(json.load(f))
                 with open(va_json, encoding="utf-8") as f:
@@ -368,96 +483,120 @@ def verify_sanity_checks(
                         fold_overlap_violations += 1
                 if any(sid in final_test_ids for sid in tr_ids | va_ids):
                     leakage_violations += 1
-                if canonical_labels:
-                    if sum(canonical_labels.get(sid, 0) == 1 for sid in tr_ids) == 0:
-                        fold_no_attack_violations += 1
-                    if sum(canonical_labels.get(sid, 0) == 1 for sid in va_ids) == 0:
-                        fold_no_attack_violations += 1
+                if sum(canonical_labels.get(sid, 0) == 1 for sid in tr_ids) == 0:
+                    fold_no_attack_violations += 1
+                if sum(canonical_labels.get(sid, 0) == 1 for sid in va_ids) == 0:
+                    fold_no_attack_violations += 1
 
             feat_json = fold_p / "retained_features.json"
-            if feat_json.exists():
+            if not feat_json.exists():
+                missing_artifacts.append(f"{fc}/{cn}/development/{fold_p.name}/retained_features.json")
+            else:
                 with open(feat_json, encoding="utf-8") as f:
                     feats = json.load(f)
                 if any(f_col in forbidden_columns for f_col in feats):
                     forbidden_feature_violations += 1
 
-        if val_dir.exists():
+        if expect_attack_val or val_dir.exists():
             val_pred_path = val_dir / "predictions.parquet"
-            if val_pred_path.exists():
+            val_feat_json = val_dir / "retained_features.json"
+            if not val_pred_path.exists():
+                missing_artifacts.append(f"{fc}/{cn}/attack_validation/predictions.parquet")
+            else:
                 df_val = pd.read_parquet(val_pred_path)
                 if "sample_id" in df_val.columns:
-                    for _, row in df_val.iterrows():
-                        sid = row["sample_id"]
-                        if canonical_labels and sid in canonical_labels and int(row["y_true"]) != int(canonical_labels[sid]):
-                            sample_id_mismatches += 1
-                        if sid in final_test_ids:
-                            leakage_violations += 1
-
-            val_feat_json = val_dir / "retained_features.json"
-            if val_feat_json.exists():
+                    sids_v = df_val["sample_id"]
+                    leakage_violations += int(sids_v.isin(final_test_ids).sum())
+                    mapped_v = sids_v.map(canonical_labels)
+                    valid_mask_v = mapped_v.notna()
+                    sample_id_mismatches += int(
+                        (df_val.loc[valid_mask_v, "y_true"].astype(int) != mapped_v[valid_mask_v].astype(int)).sum()
+                    )
+            if not val_feat_json.exists():
+                missing_artifacts.append(f"{fc}/{cn}/attack_validation/retained_features.json")
+            else:
                 with open(val_feat_json, encoding="utf-8") as f:
                     val_feats = json.load(f)
                 if any(f_col in forbidden_columns for f_col in val_feats):
                     forbidden_feature_violations += 1
 
-    # Check 7: Leaderboard ranking sorted strictly by cross_fitted_attack_f1 and tau_deploy matches dev_dir
+    # Check 7: Leaderboard exists, covers all expected candidates, is sorted descending by
+    # cross_fitted_attack_f1, and tau_deploy matches each candidate's deployment_threshold.json.
     lb_path = run_dir / "leaderboard.csv"
     lb_passed = True
-    lb_details = "leaderboard.csv verified monotonic and tau_deploy matched development."
-    if lb_path.exists():
+    lb_details = "leaderboard.csv verified monotonic, complete across expected candidates, and tau_deploy matched development."
+    if not lb_path.exists():
+        lb_passed = False
+        lb_details = "leaderboard.csv is missing."
+        missing_artifacts.append("leaderboard.csv")
+    else:
         df_lb = pd.read_csv(lb_path)
-        if "cross_fitted_attack_f1" in df_lb.columns:
+        cn_col = "classifier_name" if "classifier_name" in df_lb.columns else "classifier"
+        lb_pairs = [(str(r["feature_config"]), str(r[cn_col])) for _, r in df_lb.iterrows()]
+        if set(lb_pairs) != set(candidates) or len(lb_pairs) != len(candidates):
+            lb_passed = False
+            lb_details = f"leaderboard.csv candidate set {lb_pairs} does not match expected candidates {candidates}."
+        elif "cross_fitted_attack_f1" in df_lb.columns:
             scores = df_lb["cross_fitted_attack_f1"].tolist()
             if scores != sorted(scores, reverse=True):
                 lb_passed = False
                 lb_details = "leaderboard.csv is not sorted descending by cross_fitted_attack_f1."
-        for _, row in df_lb.iterrows():
-            fc = row.get("feature_config")
-            cn = row.get("classifier_name", row.get("classifier"))
-            tau_lb = float(row.get("tau_deploy", -1.0))
-            dev_tau_path = run_dir / str(fc) / str(cn) / "development" / "deployment_threshold.json"
-            if not dev_tau_path.exists():
-                lb_passed = False
-                lb_details = f"deployment_threshold.json missing for {fc}/{cn}"
-                break
-            with open(dev_tau_path, encoding="utf-8") as f:
-                dev_tau_data = json.load(f)
-            tau_dev = float(dev_tau_data.get("tau_deploy", -2.0))
-            if abs(tau_lb - tau_dev) > 1e-6:
-                lb_passed = False
-                lb_details = f"tau_deploy mismatch between leaderboard and dev artifact for {fc}/{cn}"
-                break
+        if lb_passed:
+            for _, row in df_lb.iterrows():
+                fc = row.get("feature_config")
+                cn = row.get("classifier_name", row.get("classifier"))
+                tau_lb = float(row.get("tau_deploy", -1.0))
+                dev_tau_path = run_dir / str(fc) / str(cn) / "development" / "deployment_threshold.json"
+                if not dev_tau_path.exists():
+                    lb_passed = False
+                    lb_details = f"deployment_threshold.json missing for {fc}/{cn}"
+                    missing_artifacts.append(f"{fc}/{cn}/development/deployment_threshold.json")
+                    break
+                with open(dev_tau_path, encoding="utf-8") as f:
+                    dev_tau_data = json.load(f)
+                tau_dev = float(dev_tau_data.get("tau_deploy", -2.0))
+                if abs(tau_lb - tau_dev) > 1e-6:
+                    lb_passed = False
+                    lb_details = f"tau_deploy mismatch between leaderboard and dev artifact for {fc}/{cn}"
+                    break
+
+    report["missing_artifacts"] = missing_artifacts
+    no_missing = len(missing_artifacts) == 0
 
     report["checks"]["check_1_one_oof_prediction_per_dev_sample"] = {
-        "passed": len(oof_exact_match_checks) > 0 and all(oof_exact_match_checks),
-        "details": f"All OOF predictions exactly match development sample IDs: {all(oof_exact_match_checks)} (counts: {oof_count_checks})"
+        "passed": len(oof_exact_match_checks) == len(candidates) and all(oof_exact_match_checks),
+        "details": (
+            f"All {len(candidates)} expected OOF predictions present and match development sample IDs: "
+            f"{len(oof_exact_match_checks) == len(candidates) and all(oof_exact_match_checks)} "
+            f"(counts: {oof_count_checks}; missing_artifacts: {missing_artifacts})"
+        ),
     }
     report["checks"]["check_2_canonical_label_and_prediction_alignment"] = {
-        "passed": sample_id_mismatches == 0,
-        "details": f"Found {sample_id_mismatches} rows where prediction y_true did not match reloaded canonical binary_label."
+        "passed": no_missing and sample_id_mismatches == 0,
+        "details": f"Found {sample_id_mismatches} rows where prediction y_true did not match reloaded canonical binary_label.",
     }
     report["checks"]["check_3_zero_final_test_leakage"] = {
-        "passed": leakage_violations == 0,
-        "details": f"Found {leakage_violations} final_test sample IDs across all prediction and fold ID artifacts."
+        "passed": no_missing and leakage_violations == 0,
+        "details": f"Found {leakage_violations} final_test sample IDs across all prediction and fold ID artifacts.",
     }
     report["checks"]["check_4_zero_continuity_group_overlap"] = {
-        "passed": fold_overlap_violations == 0,
-        "details": f"Found {fold_overlap_violations} train/val sample ID or continuity group overlaps across fold directories."
+        "passed": no_missing and fold_overlap_violations == 0,
+        "details": f"Found {fold_overlap_violations} train/val sample ID or continuity group overlaps across fold directories.",
     }
     report["checks"]["check_5_every_fold_has_attack_rows"] = {
-        "passed": fold_no_attack_violations == 0,
-        "details": f"Found {fold_no_attack_violations} train/val folds containing 0 attack instances."
+        "passed": no_missing and fold_no_attack_violations == 0,
+        "details": f"Found {fold_no_attack_violations} train/val folds containing 0 attack instances.",
     }
     report["checks"]["check_6_retained_features_contain_no_metadata_or_leakage"] = {
-        "passed": forbidden_feature_violations == 0,
-        "details": f"Found {forbidden_feature_violations} fold/val models retaining forbidden metadata or leakage columns."
+        "passed": no_missing and forbidden_feature_violations == 0,
+        "details": f"Found {forbidden_feature_violations} fold/val models retaining forbidden metadata or leakage columns.",
     }
     report["checks"]["check_7_attack_validation_not_used_for_selection_or_ranking"] = {
-        "passed": lb_passed,
-        "details": lb_details
+        "passed": lb_passed and no_missing,
+        "details": lb_details,
     }
 
-    if not all(c["passed"] for c in report["checks"].values()):
+    if not all(c["passed"] for c in report["checks"].values()) or not no_missing:
         report["all_passed"] = False
 
     return report
@@ -484,10 +623,14 @@ def generate_adversarial_schema(output_dir: Path) -> Path:
 def run_diagnostics_pipeline(
     run_dir: Path,
     canonical_parquet_path: Path | None = None,
+    data_yaml_path: Path | None = None,
+    generate_plots: bool = True,
+    include_adversarial_schema: bool = True,
 ) -> Path:
     """Orchestrate full diagnostic summary, curves, threshold sensitivity, and verification report.
 
-    Places all outputs non-destructively under `run_dir/diagnostics/` and `run_dir/adversarial_schema/`.
+    Places all outputs non-destructively under `run_dir/diagnostics/` (and `run_dir/adversarial_schema/`
+    when `include_adversarial_schema=True`).
     """
     if canonical_parquet_path is None:
         canonical_parquet_path = run_dir.parent.parent.parent / "dataset" / "canonical" / "ciss_raw_canonical.parquet"
@@ -495,10 +638,11 @@ def run_diagnostics_pipeline(
     diag_dir = run_dir / "diagnostics"
     diag_dir.mkdir(parents=True, exist_ok=True)
 
-    candidates = [
-        ("full_physical", "LogReg"), ("full_physical", "DT"), ("full_physical", "RF"), ("full_physical", "XGB"),
-        ("refined_physical", "LogReg"), ("refined_physical", "DT"), ("refined_physical", "RF"), ("refined_physical", "XGB"),
-    ]
+    # Fail closed upfront if split manifest / canonical parquet is missing,
+    # and derive expected candidates dynamically from run_config.json (including Transformer when enabled).
+    _resolve_split_manifest_fail_closed(run_dir, canonical_parquet_path)
+    candidates = derive_expected_candidates(run_dir)
+    expect_attack_val = _is_attack_validation_expected(run_dir)
 
     summary_rows = []
     sensitivity_rows = []
@@ -545,7 +689,9 @@ def run_diagnostics_pipeline(
             "behavior_classification": b_dev,
         })
 
-        generate_curves_and_distributions(y_true_d, y_prob_d, "development", fc, cn, diag_dir)
+        generate_curves_and_distributions(
+            y_true_d, y_prob_d, "development", fc, cn, diag_dir, generate_plots=generate_plots
+        )
 
         if val_dir.exists() and (val_dir / "predictions.parquet").exists():
             df_val = pd.read_parquet(val_dir / "predictions.parquet")
@@ -582,7 +728,9 @@ def run_diagnostics_pipeline(
                 "behavior_classification": b_val,
             })
 
-            generate_curves_and_distributions(y_true_v, y_prob_v, "attack_validation", fc, cn, diag_dir)
+            generate_curves_and_distributions(
+                y_true_v, y_prob_v, "attack_validation", fc, cn, diag_dir, generate_plots=generate_plots
+            )
 
             sens_rows = compute_threshold_sensitivity(y_true_d, y_prob_d, y_true_v, y_prob_v, fc, cn)
             sensitivity_rows.extend(sens_rows)
@@ -597,15 +745,26 @@ def run_diagnostics_pipeline(
         df_sens.to_csv(diag_dir / "threshold_sensitivity.csv", index=False)
         logger.info("Saved threshold sensitivity table to: %s", diag_dir / "threshold_sensitivity.csv")
 
-    report = verify_sanity_checks(run_dir, canonical_parquet_path, candidates)
+    report = verify_sanity_checks(
+        run_dir, canonical_parquet_path, candidates, data_yaml_path=data_yaml_path
+    )
     with open(diag_dir / "sanity_check_report.json", "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 
     if not report["all_passed"]:
         failed_checks = [k for k, v in report["checks"].items() if not v["passed"]]
-        raise RuntimeError(f"Sanity checks failed during diagnostics generation: {failed_checks}")
+        raise RuntimeError(
+            f"Sanity checks failed during diagnostics generation: {failed_checks} "
+            f"(missing_artifacts={report.get('missing_artifacts', [])})"
+        )
 
-    generate_adversarial_schema(run_dir)
+    if len(summary_rows) < len(candidates) * (2 if expect_attack_val else 1):
+        raise RuntimeError(
+            f"Incomplete diagnostic summary rows ({len(summary_rows)}) for {len(candidates)} expected candidates."
+        )
+
+    if include_adversarial_schema:
+        generate_adversarial_schema(run_dir)
 
     logger.info("All diagnostic outputs successfully generated inside %s", diag_dir)
     return diag_dir

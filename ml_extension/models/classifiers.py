@@ -49,6 +49,7 @@ def get_classifier(
     if model_name == "LogReg":
         from sklearn.linear_model import LogisticRegression
         return LogisticRegression(
+            C=params.get("C", 1.0),
             max_iter=params.get("max_iter", 2000),
             class_weight=params.get("class_weight", "balanced"),
             solver=params.get("solver", "lbfgs"),
@@ -59,6 +60,7 @@ def get_classifier(
         from sklearn.tree import DecisionTreeClassifier
         return DecisionTreeClassifier(
             max_depth=params.get("max_depth", 15),
+            min_samples_leaf=params.get("min_samples_leaf", 1),
             class_weight=params.get("class_weight", "balanced"),
             random_state=seed,
         )
@@ -67,6 +69,8 @@ def get_classifier(
         from sklearn.ensemble import RandomForestClassifier
         return RandomForestClassifier(
             n_estimators=params.get("n_estimators", 100),
+            max_depth=params.get("max_depth", None),
+            min_samples_leaf=params.get("min_samples_leaf", 1),
             class_weight=params.get("class_weight", "balanced"),
             n_jobs=params.get("n_jobs", -1),
             random_state=seed,
@@ -81,6 +85,7 @@ def get_classifier(
             n_estimators=params.get("n_estimators", 100),
             max_depth=params.get("max_depth", 6),
             learning_rate=params.get("learning_rate", 0.1),
+            reg_lambda=params.get("reg_lambda", 1.0),
             eval_metric=params.get("eval_metric", "logloss"),
             n_jobs=params.get("n_jobs", -1),
             random_state=seed,
@@ -146,6 +151,7 @@ class FeatureTokenTransformerClassifier:
         self.model_ = None
         self.training_history_: list[dict] = []
         self.stopped_epoch_: int = -1
+        self.best_epoch_: int = max_epochs
         self.n_features_: int = -1
         self._device = "cpu"
 
@@ -227,7 +233,8 @@ class FeatureTokenTransformerClassifier:
         # Seed everything for determinism
         torch.manual_seed(self.seed)
         np.random.seed(self.seed)
-        if torch.cuda.is_available():
+        self._device = "cuda" if torch.cuda.is_available() else "cpu"
+        if self._device == "cuda":
             torch.cuda.manual_seed_all(self.seed)
 
         self.n_features_ = X_train.shape[1]
@@ -242,20 +249,24 @@ class FeatureTokenTransformerClassifier:
 
         optimizer = torch.optim.AdamW(self.model_.parameters(), lr=self.lr, weight_decay=1e-4)
 
-        # Training data
-        X_t = torch.tensor(X_train, dtype=torch.float32, device=self._device)
-        y_t = torch.tensor(y_train, dtype=torch.float32, device=self._device)
+        # Training data (keep tensor on CPU, move mini-batches to device)
+        X_t = torch.tensor(X_train, dtype=torch.float32)
+        y_t = torch.tensor(y_train, dtype=torch.float32)
         train_ds = TensorDataset(X_t, y_t)
         train_loader = DataLoader(train_ds, batch_size=self.batch_size, shuffle=True,
                                   generator=torch.Generator().manual_seed(self.seed))
 
-        # Inner validation data for early stopping
+        # Inner validation data for early stopping (batched to avoid VRAM spikes)
         has_inner_val = inner_val_X is not None and inner_val_y is not None
+        val_loader = None
         if has_inner_val:
-            X_v = torch.tensor(inner_val_X, dtype=torch.float32, device=self._device)
-            y_v = torch.tensor(inner_val_y, dtype=torch.float32, device=self._device)
+            X_v = torch.tensor(inner_val_X, dtype=torch.float32)
+            y_v = torch.tensor(inner_val_y, dtype=torch.float32)
+            val_loader = DataLoader(TensorDataset(X_v, y_v), batch_size=2048, shuffle=False)
 
         self.training_history_ = []
+        self.stopped_epoch_ = -1
+        self.best_epoch_ = self.max_epochs
         best_val_loss = float("inf")
         best_state = None
         patience_counter = 0
@@ -266,6 +277,8 @@ class FeatureTokenTransformerClassifier:
             total_loss = 0.0
             n_batches = 0
             for X_batch, y_batch in train_loader:
+                X_batch = X_batch.to(self._device)
+                y_batch = y_batch.to(self._device)
                 optimizer.zero_grad()
                 logits = self.model_(X_batch)
                 loss = criterion(logits, y_batch)
@@ -279,23 +292,33 @@ class FeatureTokenTransformerClassifier:
             epoch_record = {"epoch": epoch, "train_loss": train_loss}
 
             # Inner validation (early stopping)
-            if has_inner_val:
+            if has_inner_val and val_loader is not None:
                 self.model_.eval()
+                val_loss_sum = 0.0
+                val_count = 0
                 with torch.no_grad():
-                    val_logits = self.model_(X_v)
-                    val_loss = criterion(val_logits, y_v).item()
+                    for X_vb, y_vb in val_loader:
+                        X_vb = X_vb.to(self._device)
+                        y_vb = y_vb.to(self._device)
+                        vb_logits = self.model_(X_vb)
+                        vb_loss = criterion(vb_logits, y_vb).item()
+                        val_loss_sum += vb_loss * len(y_vb)
+                        val_count += len(y_vb)
+                val_loss = val_loss_sum / max(val_count, 1)
                 epoch_record["inner_val_loss"] = val_loss
 
                 if val_loss < best_val_loss:
                     best_val_loss = val_loss
-                    best_state = {k: v.clone() for k, v in self.model_.state_dict().items()}
+                    self.best_epoch_ = epoch + 1
+                    best_state = {k: v.detach().cpu().clone() for k, v in self.model_.state_dict().items()}
                     patience_counter = 0
                 else:
                     patience_counter += 1
                     if patience_counter >= self.patience:
                         self.stopped_epoch_ = epoch
-                        logger.info("Early stopping at epoch %d (inner val loss: %.4f)",
-                                    epoch, best_val_loss)
+                        self.training_history_.append(epoch_record)
+                        logger.info("Early stopping at epoch %d (best_epoch=%d, inner val loss: %.4f)",
+                                    epoch + 1, self.best_epoch_, best_val_loss)
                         break
 
             self.training_history_.append(epoch_record)
@@ -310,7 +333,7 @@ class FeatureTokenTransformerClassifier:
 
         # Restore best model if early stopping was used
         if has_inner_val and best_state is not None:
-            self.model_.load_state_dict(best_state)
+            self.model_.load_state_dict({k: v.to(self._device) for k, v in best_state.items()})
 
         if self.stopped_epoch_ == -1:
             self.stopped_epoch_ = self.max_epochs - 1
@@ -331,12 +354,18 @@ class FeatureTokenTransformerClassifier:
         assert self.model_ is not None, "Model must be fitted before predict_proba."
 
         self.model_.eval()
-        X_t = torch.tensor(X, dtype=torch.float32, device=self._device)
+        n_samples = len(X)
+        probs_chunks = []
+        eval_batch_size = 4096
 
         with torch.no_grad():
-            logits = self.model_(X_t)
-            probs_pos = torch.sigmoid(logits).cpu().numpy()
+            for start in range(0, n_samples, eval_batch_size):
+                end = min(start + eval_batch_size, n_samples)
+                X_b = torch.tensor(X[start:end], dtype=torch.float32, device=self._device)
+                logits = self.model_(X_b)
+                probs_chunks.append(torch.sigmoid(logits).cpu().numpy())
 
+        probs_pos = np.concatenate(probs_chunks) if probs_chunks else np.array([], dtype=float)
         probs_neg = 1.0 - probs_pos
         return np.column_stack([probs_neg, probs_pos])
 
@@ -366,7 +395,8 @@ class FeatureTokenTransformerClassifier:
     def load_state(self, path: str) -> None:
         """Load model state dict from a .pt file."""
         import torch
-        checkpoint = torch.load(path, weights_only=False)
+        self._device = "cuda" if torch.cuda.is_available() else "cpu"
+        checkpoint = torch.load(path, map_location=self._device, weights_only=False)
         self.n_features_ = checkpoint["n_features"]
         self.d_model = checkpoint["d_model"]
         self.n_heads = checkpoint["n_heads"]
@@ -377,3 +407,42 @@ class FeatureTokenTransformerClassifier:
         self.model_.load_state_dict(checkpoint["model_state_dict"])
         self.model_.to(self._device)
         self.model_.eval()
+
+
+def fit_transformer_with_grouped_es_and_refit(
+    X_es_train: np.ndarray,
+    y_es_train: np.ndarray,
+    X_es_val: np.ndarray,
+    y_es_val: np.ndarray,
+    X_full_train: np.ndarray,
+    y_full_train: np.ndarray,
+    model_cfg_params: dict[str, Any] | None = None,
+    seed: int = 42,
+) -> tuple[FeatureTokenTransformerClassifier, dict[str, Any]]:
+    """Fair two-stage Transformer training protocol:
+    1. Select epoch count (`best_epoch_`) via grouped early stopping strictly
+       inside the training partition (`X_es_train` vs held-out training group `X_es_val`).
+    2. Refit a fresh FeatureTokenTransformer on 100% of `X_full_train` for exactly
+       `best_epoch_` epochs so the final model trains on the exact same rows and
+       preprocessed features as classical models (LogReg, DT, RF, XGB).
+    """
+    params = dict(model_cfg_params or {})
+
+    clf_es = get_classifier("FeatureTokenTransformer", seed=seed, model_cfg_params=params)
+    clf_es.fit(X_es_train, y_es_train, inner_val_X=X_es_val, inner_val_y=y_es_val)
+    selected_epochs = max(1, int(clf_es.best_epoch_))
+    es_history = clf_es.get_training_history()
+
+    refit_params = dict(params)
+    refit_params["max_epochs"] = selected_epochs
+    clf_full = get_classifier("FeatureTokenTransformer", seed=seed, model_cfg_params=refit_params)
+    clf_full.fit(X_full_train, y_full_train)
+    clf_full.best_epoch_ = selected_epochs
+
+    meta = {
+        "selected_best_epoch": selected_epochs,
+        "es_stopped_epoch": int(clf_es.stopped_epoch_),
+        "es_history": es_history,
+        "refit_history": clf_full.get_training_history(),
+    }
+    return clf_full, meta

@@ -65,6 +65,7 @@ def save_milestone_2_artifacts(
     phase_1_results: list[dict[str, Any]],
     phase_2_results: list[dict[str, Any]] | None = None,
     manifest_hashes: dict[str, Any] | None = None,
+    run_diagnostics: bool = True,
 ) -> Path:
     """Save all Milestone 2 outputs, leaderboard, predictions, and fitted models [C9].
 
@@ -210,12 +211,16 @@ def save_milestone_2_artifacts(
                 model_val.save_state(str(val_dir / "model.pt"))
             else:
                 joblib.dump(model_val, val_dir / "model.pkl")
+            if r2.get("transformer_history"):
+                with open(val_dir / "transformer_history.json", "w", encoding="utf-8") as f:
+                    json.dump(r2["transformer_history"], f, indent=2)
 
-    try:
-        from ml_extension.models.diagnostics import run_diagnostics_pipeline
-        run_diagnostics_pipeline(output_dir)
-    except Exception as e:
-        logger.warning("Diagnostics generation encountered an error: %s", e)
+    if run_diagnostics:
+        try:
+            from ml_extension.models.diagnostics import run_diagnostics_pipeline
+            run_diagnostics_pipeline(output_dir)
+        except Exception as e:
+            logger.warning("Diagnostics generation encountered an error: %s", e)
 
     logger.info("Complete Milestone 2 artifact persistence successful.")
     return output_dir

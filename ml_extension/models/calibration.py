@@ -97,47 +97,50 @@ def select_threshold(
     if candidates.size == 0:
         candidates = np.array([0.5], dtype=float)
 
-    best_thresh = 0.5
-    best_f1 = -1.0
-    best_fnr = float("inf")
-    best_fpr = float("inf")
-
     n_pos = int((y_true_arr == 1).sum())
     n_neg = int((y_true_arr == 0).sum())
 
-    def _get_key(f1_val: float, fnr_val: float, fpr_val: float, tau_val: float) -> tuple:
-        key_parts = []
-        for crit in tie_break_order:
-            if crit == "max_f1":
-                key_parts.append(round(f1_val, 10))
-            elif crit == "lower_fnr":
-                key_parts.append(-round(fnr_val, 10))
-            elif crit == "lower_fpr":
-                key_parts.append(-round(fpr_val, 10))
-            elif crit == "higher_threshold":
-                key_parts.append(round(tau_val, 10))
-        return tuple(key_parts)
+    # Exact O(N log N) vectorized evaluation over all candidate thresholds.
+    # Produces identical TP/FP/FN/TN, F1, FNR, FPR and tie-breaking to a full loop.
+    order = np.argsort(y_probs_arr, kind="mergesort")
+    sorted_probs = y_probs_arr[order]
+    sorted_y = y_true_arr[order]
 
-    best_key = _get_key(best_f1, best_fnr, best_fpr, best_thresh)
+    # Suffix sums: cum_pos_right[i] = count of y==1 in sorted_y[i:]
+    cum_pos_right = np.empty(len(sorted_y) + 1, dtype=np.int64)
+    cum_pos_right[-1] = 0
+    cum_pos_right[:-1] = np.cumsum(sorted_y[::-1], dtype=np.int64)[::-1]
 
-    for tau in candidates:
-        preds = (y_probs_arr >= tau).astype(int)
-        tp = int(((preds == 1) & (y_true_arr == 1)).sum())
-        fp = int(((preds == 1) & (y_true_arr == 0)).sum())
-        fn = int(((preds == 0) & (y_true_arr == 1)).sum())
-        tn = int(((preds == 0) & (y_true_arr == 0)).sum())
+    cum_neg_right = np.empty(len(sorted_y) + 1, dtype=np.int64)
+    cum_neg_right[-1] = 0
+    cum_neg_right[:-1] = np.cumsum((1 - sorted_y)[::-1], dtype=np.int64)[::-1]
 
-        f1 = (2.0 * tp) / (2.0 * tp + fp + fn) if (2 * tp + fp + fn) > 0 else 0.0
-        fnr = fn / n_pos if n_pos > 0 else 0.0
-        fpr = fp / n_neg if n_neg > 0 else 0.0
+    # For each tau, elements at index >= idx satisfy y_probs >= tau
+    idxs = np.searchsorted(sorted_probs, candidates, side="left")
+    tp = cum_pos_right[idxs].astype(float)
+    fp = cum_neg_right[idxs].astype(float)
+    fn = float(n_pos) - tp
 
-        cand_key = _get_key(float(f1), float(fnr), float(fpr), float(tau))
-        if cand_key > best_key or best_f1 < 0:
-            best_thresh = float(tau)
-            best_f1 = float(f1)
-            best_fnr = float(fnr)
-            best_fpr = float(fpr)
-            best_key = cand_key
+    denom = 2.0 * tp + fp + fn
+    f1 = np.where(denom > 0.0, (2.0 * tp) / denom, 0.0)
+    fnr = fn / float(n_pos) if n_pos > 0 else np.zeros_like(tp)
+    fpr = fp / float(n_neg) if n_neg > 0 else np.zeros_like(fp)
+
+    # Lexicographic argmax matching tie_break_order (np.lexsort sorts ascending
+    # with the last key as primary, so [-1] gives the exact maximum tuple).
+    key_map = {
+        "max_f1": np.round(f1, 10),
+        "lower_fnr": -np.round(fnr, 10),
+        "lower_fpr": -np.round(fpr, 10),
+        "higher_threshold": np.round(candidates, 10),
+    }
+    lex_keys = tuple(key_map[crit] for crit in reversed(tie_break_order))
+    best_idx = int(np.lexsort(lex_keys)[-1])
+
+    best_thresh = float(candidates[best_idx])
+    best_f1 = float(f1[best_idx])
+    best_fnr = float(fnr[best_idx])
+    best_fpr = float(fpr[best_idx])
 
     logger.debug(
         "Selected threshold tau=%.6f (F1=%.6f, FNR=%.6f, FPR=%.6f) from %d candidates",
