@@ -14,7 +14,7 @@ import yaml
 from sklearn.linear_model import LogisticRegression
 
 from ml_extension.adversarial.attacks import _classify_outcome_status, _import_art_components, run_single_evasion_attempt
-from ml_extension.adversarial.milestone4_pilot import _load_partition_episode_metadata_filtered, wilson_ci_95
+from ml_extension.adversarial.adversarial_pilot import _load_partition_episode_metadata_filtered, wilson_ci_95
 from ml_extension.adversarial.sampling import select_episode_balanced_tp_samples
 from ml_extension.adversarial.victim_wrapper import (
     FrozenSWaTVictimWrapper,
@@ -375,9 +375,9 @@ def test_all_four_art_attacks_oob_source_exact_zero_and_constraints(attack_name:
     assert (res_s["l2_norm_dev"] == 0.0) == (res_s["l2_phys"] == 0.0)
 
 
-def test_milestone4_pilot_config_and_confidentiality() -> None:
+def test_adversarial_pilot_config_and_confidentiality() -> None:
     """Verify M4 corrected pilot config stays strictly on attack_validation and has zero confidential references."""
-    cfg_p = PROJECT_ROOT / "configs" / "milestone_4_swat2015_pilot_v2_corrected.yaml"
+    cfg_p = PROJECT_ROOT / "configs" / "adversarial_pilot_corrected.yaml"
     cfg = yaml.safe_load(cfg_p.read_text(encoding="utf-8"))
     assert cfg["evaluation_partition"] == "attack_validation"
     assert cfg["perturbation_domain_policy"] == "source_enclosing_dev_box"

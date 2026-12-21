@@ -39,10 +39,10 @@ from ml_extension.adversarial.victim_wrapper import (
 )
 from ml_extension.models.classifiers import FeatureTokenTransformerClassifier
 from ml_extension.models.loader import load_and_verify_dataset
-from ml_extension.models.milestone3_2_swat2015_benchmark import configure_benchmark_logging
+from ml_extension.models.swat_classical_benchmark import configure_benchmark_logging
 from ml_extension.utils.hashing import sha256_file
 
-logger = logging.getLogger("ml_extension.adversarial.milestone4_pilot")
+logger = logging.getLogger("ml_extension.adversarial.adversarial_pilot")
 
 
 def _load_partition_episode_metadata_filtered(
@@ -126,7 +126,7 @@ def run_milestone_4_pilot(
     cfg_p = (
         Path(config_path)
         if config_path is not None
-        else (_PROJECT_ROOT / "configs" / "milestone_4_swat2015_pilot_v2_corrected.yaml")
+        else (_PROJECT_ROOT / "configs" / "adversarial_pilot_corrected.yaml")
     )
     with open(cfg_p, encoding="utf-8") as f:
         m4_cfg = yaml.safe_load(f)
@@ -141,7 +141,7 @@ def run_milestone_4_pilot(
 
     out_dir = Path(output_dir_override) if output_dir_override else (_PROJECT_ROOT / m4_cfg["output"]["base_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
-    configure_benchmark_logging(out_dir / "milestone4_pilot.log")
+    configure_benchmark_logging(out_dir / "adversarial_pilot.log")
 
     _, _, _, _, _, art_ver = _import_art_components()
     if m4_cfg.get("art_version_pinned") and art_ver != str(m4_cfg["art_version_pinned"]):
@@ -630,7 +630,7 @@ def run_milestone_4_pilot(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Milestone 4 controlled adversarial pilot on attack_validation.")
-    parser.add_argument("--config", default=None, help="Path to configs/milestone_4_swat2015_pilot_v2_corrected.yaml")
+    parser.add_argument("--config", default=None, help="Path to configs/adversarial_pilot_corrected.yaml")
     parser.add_argument("--output-dir", default=None, help="Override output directory")
     parser.add_argument("--max-samples", type=int, default=None, help="Override pilot sample cap per victim")
     args = parser.parse_args()

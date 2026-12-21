@@ -64,7 +64,7 @@ from ml_extension.models.statistical_analysis import (
 )
 from ml_extension.utils.hashing import sha256_file
 
-logger = logging.getLogger("ml_extension.models.milestone3_2_swat2015_benchmark")
+logger = logging.getLogger("ml_extension.models.swat_classical_benchmark")
 
 
 def configure_benchmark_logging(log_file: Path | None = None) -> None:
@@ -245,7 +245,7 @@ def run_milestone_3_2c(
     t_total_start = time.perf_counter()
 
     if config_path is None:
-        config_path = _PROJECT_ROOT / "configs" / "milestone_3_2_swat2015.yaml"
+        config_path = _PROJECT_ROOT / "configs" / "swat_classical_benchmark.yaml"
     config_path = Path(config_path)
     with open(config_path, encoding="utf-8") as f:
         m_cfg = yaml.safe_load(f)
@@ -905,7 +905,7 @@ def run_milestone_3_2c(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Milestone 3.2C SWaT 2015 Classical ML Benchmark.")
-    parser.add_argument("--config", default=None, help="Path to configs/milestone_3_2_swat2015.yaml")
+    parser.add_argument("--config", default=None, help="Path to configs/swat_classical_benchmark.yaml")
     parser.add_argument("--output-dir", default=None, help="Override output directory path")
     parser.add_argument("--dry-run", action="store_true", help="Lightweight end-to-end verification on subset")
     args = parser.parse_args()

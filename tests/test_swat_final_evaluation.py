@@ -18,7 +18,7 @@ from ml_extension.models.loader import (
     load_and_verify_dataset,
     load_final_test_with_freeze_guard,
 )
-from ml_extension.models.milestone3_3_swat2015_final_eval import run_milestone_3_3
+from ml_extension.models.swat_final_evaluation import run_milestone_3_3
 from ml_extension.models.preprocessing import FoldLocalPreprocessor
 from ml_extension.utils.hashing import compute_canonical_content_hash, compute_split_content_hash, sha256_file
 
@@ -297,7 +297,7 @@ def test_milestone_3_3_end_to_end_preserves_rank_reads_preprocessor_features_and
 
 def test_milestone_3_3_config_and_confidentiality() -> None:
     """Verify real Milestone 3.3 config and ensure zero private doc/*.pdf references in M3.3."""
-    cfg_path = PROJECT_ROOT / "configs" / "milestone_3_3_swat2015.yaml"
+    cfg_path = PROJECT_ROOT / "configs" / "swat_final_evaluation.yaml"
     cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
     assert cfg["strategy"] == "swat2015_s1_chronological_grouped"
     assert cfg["generate_plots"] is False

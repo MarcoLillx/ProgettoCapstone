@@ -58,7 +58,7 @@ from ml_extension.models.grid_search import run_grid_search
 from ml_extension.models.learning_curves import compute_learning_curves
 from ml_extension.models.loader import get_development_folds, load_and_verify_dataset
 from ml_extension.models.metrics import aggregate_fold_metrics, compute_comprehensive_metrics
-from ml_extension.models.milestone3_2_swat2015_benchmark import (
+from ml_extension.models.swat_classical_benchmark import (
     _build_candidate_model_cfg,
     compute_prevalence_baselines,
     compute_retrospective_roc_recall_at_fpr,
@@ -72,7 +72,7 @@ from ml_extension.models.statistical_analysis import (
 )
 from ml_extension.utils.hashing import sha256_file
 
-logger = logging.getLogger("ml_extension.models.milestone3_2d_swat2015_benchmark")
+logger = logging.getLogger("ml_extension.models.swat_transformer_refinement")
 
 
 def verify_and_reuse_m32c_candidate(
@@ -454,7 +454,7 @@ def run_milestone_3_2d(
     t_total_start = time.perf_counter()
 
     if config_path is None:
-        config_path = _PROJECT_ROOT / "configs" / "milestone_3_2d_swat2015.yaml"
+        config_path = _PROJECT_ROOT / "configs" / "swat_transformer_refinement.yaml"
     config_path = Path(config_path)
     with open(config_path, encoding="utf-8") as f:
         m_cfg = yaml.safe_load(f)
@@ -1460,7 +1460,7 @@ def run_milestone_3_2d(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Milestone 3.2D SWaT 2015 Transformer & Feature Refinement.")
-    parser.add_argument("--config", default=None, help="Path to configs/milestone_3_2d_swat2015.yaml")
+    parser.add_argument("--config", default=None, help="Path to configs/swat_transformer_refinement.yaml")
     parser.add_argument("--output-dir", default=None, help="Override output directory path")
     parser.add_argument("--dry-run", action="store_true", help="Fast end-to-end verification on subset")
     args = parser.parse_args()

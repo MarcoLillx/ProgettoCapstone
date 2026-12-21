@@ -554,12 +554,12 @@ def test_hardened_loader_whitelist_hashes_1to1_join_and_fold_feasibility(tmp_pat
 
 def test_milestone3_2c_config_workload_and_retrospective_helpers() -> None:
     """Verify Milestone 3.2C config guardrails (no Transformer/refinement, 229 nominal fits) and helpers."""
-    from ml_extension.models.milestone3_2_swat2015_benchmark import (
+    from ml_extension.models.swat_classical_benchmark import (
         compute_prevalence_baselines,
         compute_retrospective_roc_recall_at_fpr,
     )
 
-    m32c_cfg_path = PROJECT_ROOT / "configs" / "milestone_3_2_swat2015.yaml"
+    m32c_cfg_path = PROJECT_ROOT / "configs" / "swat_classical_benchmark.yaml"
     with open(m32c_cfg_path, encoding="utf-8") as f:
         m_cfg = yaml.safe_load(f)
 
@@ -591,7 +591,7 @@ def test_milestone3_2d_config_pearson_order_and_statistical_strategy_label(tmp_p
     from ml_extension.models.preprocessing import FoldLocalPreprocessor
     from ml_extension.models.statistical_analysis import audit_chronological_grouped_assumptions
 
-    m32d_cfg_path = PROJECT_ROOT / "configs" / "milestone_3_2d_swat2015.yaml"
+    m32d_cfg_path = PROJECT_ROOT / "configs" / "swat_transformer_refinement.yaml"
     with open(m32d_cfg_path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
 
@@ -639,7 +639,7 @@ def test_milestone3_2d_config_pearson_order_and_statistical_strategy_label(tmp_p
 
 def test_m32d_reuse_fail_closed_and_time_gap_fa_event(tmp_path: Path) -> None:
     """Verify M3.2C reuse hash guards fail closed and 82s logging gaps split false-alarm events."""
-    from ml_extension.models.milestone3_2d_swat2015_benchmark import verify_and_reuse_m32c_candidate
+    from ml_extension.models.swat_transformer_refinement import verify_and_reuse_m32c_candidate
 
     # 82s normal-operation timestamp gap within one continuity group splits adjacent FPs into 2 events
     ts_gap = [

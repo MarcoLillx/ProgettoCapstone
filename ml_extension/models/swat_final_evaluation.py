@@ -39,7 +39,7 @@ from ml_extension.data.swat2015_pipeline import evaluate_swat2015_episode_and_al
 from ml_extension.models.classifiers import FeatureTokenTransformerClassifier
 from ml_extension.models.loader import load_final_test_with_freeze_guard
 from ml_extension.models.metrics import compute_comprehensive_metrics
-from ml_extension.models.milestone3_2_swat2015_benchmark import (
+from ml_extension.models.swat_classical_benchmark import (
     compute_prevalence_baselines,
     compute_retrospective_roc_recall_at_fpr,
     configure_benchmark_logging,
@@ -47,7 +47,7 @@ from ml_extension.models.milestone3_2_swat2015_benchmark import (
 )
 from ml_extension.utils.hashing import sha256_file
 
-logger = logging.getLogger("ml_extension.models.milestone3_3_swat2015_final_eval")
+logger = logging.getLogger("ml_extension.models.swat_final_evaluation")
 
 
 def _rel_or_str(p: Path) -> str:
@@ -224,7 +224,7 @@ def run_milestone_3_3(
     """Execute Milestone 3.3 pre-access freeze and single-pass final clean evaluation."""
     t_start = time.perf_counter()
 
-    cfg_p = Path(config_path) if config_path is not None else (_PROJECT_ROOT / "configs" / "milestone_3_3_swat2015.yaml")
+    cfg_p = Path(config_path) if config_path is not None else (_PROJECT_ROOT / "configs" / "swat_final_evaluation.yaml")
     with open(cfg_p, encoding="utf-8") as f:
         m33_cfg = yaml.safe_load(f)
     data_cfg_p = _PROJECT_ROOT / m33_cfg["data_config_path"]
@@ -647,7 +647,7 @@ def run_milestone_3_3(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Milestone 3.3 Methodology Freeze & Final Clean Evaluation.")
-    parser.add_argument("--config", default=None, help="Path to configs/milestone_3_3_swat2015.yaml")
+    parser.add_argument("--config", default=None, help="Path to configs/swat_final_evaluation.yaml")
     parser.add_argument("--output-dir", default=None, help="Override output directory")
     parser.add_argument("--upstream-dir", default=None, help="Override Milestone 3.2D directory")
     args = parser.parse_args()

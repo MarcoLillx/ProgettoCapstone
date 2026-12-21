@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ml_extension.models.milestone3_1_imbalance_pilot import (
+from ml_extension.models.ciss_imbalance_experiments import (
     compute_dummy_baselines,
     compute_retrospective_recall_at_fpr_budgets,
     evaluate_imbalance_condition_phase_1,

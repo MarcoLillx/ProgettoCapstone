@@ -50,7 +50,7 @@ from ml_extension.models.calibration import calibrate_deployment_threshold, sele
 from ml_extension.models.classifiers import get_classifier
 from ml_extension.models.evaluation import validate_fold_map
 from ml_extension.models.loader import get_development_folds, load_and_verify_dataset
-from ml_extension.models.milestone3_1_temporal_pilot import verify_t0_reproduces_m3
+from ml_extension.models.ciss_temporal_experiments import verify_t0_reproduces_m3
 from ml_extension.models.preprocessing import FoldLocalPreprocessor
 
 logger = logging.getLogger(__name__)

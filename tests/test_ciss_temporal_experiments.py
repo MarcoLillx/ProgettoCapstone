@@ -161,7 +161,7 @@ def test_cross_fold_temporal_isolation():
 
 def test_t0_verification_fails_closed(tmp_path: Path):
     """Verify verify_t0_reproduces_m3 fails closed when M3 artifacts/rows are missing or mismatched."""
-    from ml_extension.models.milestone3_1_temporal_pilot import verify_t0_reproduces_m3
+    from ml_extension.models.ciss_temporal_experiments import verify_t0_reproduces_m3
 
     # 1. Missing leaderboard.csv -> all_matched False
     rep_missing = verify_t0_reproduces_m3({}, tmp_path)

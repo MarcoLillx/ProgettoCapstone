@@ -631,7 +631,7 @@ def test_nadeau_bengio_and_holm_bonferroni_exact():
 
 
 def test_milestone3_config_defaults():
-    cfg_path = Path(__file__).resolve().parent.parent / "configs" / "milestone_3.yaml"
+    cfg_path = Path(__file__).resolve().parent.parent / "configs" / "ciss_benchmark.yaml"
     with open(cfg_path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     assert "final_test" in cfg["allowed_partitions"]["forbidden"]

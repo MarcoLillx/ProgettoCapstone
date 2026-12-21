@@ -39,7 +39,7 @@ from ml_extension.models.statistical_analysis import (
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-logger = logging.getLogger("ml_extension.models.milestone3_pipeline")
+logger = logging.getLogger("ml_extension.models.ciss_benchmark")
 
 _THIS_DIR = Path(__file__).resolve().parent
 _PROJECT_ROOT = _THIS_DIR.parent.parent
@@ -71,7 +71,7 @@ def main() -> None:
 
     with open(_PROJECT_ROOT / "configs" / "data.yaml", encoding="utf-8") as f:
         data_cfg = yaml.safe_load(f)
-    with open(_PROJECT_ROOT / "configs" / "milestone_3.yaml", encoding="utf-8") as f:
+    with open(_PROJECT_ROOT / "configs" / "ciss_benchmark.yaml", encoding="utf-8") as f:
         m3_cfg = yaml.safe_load(f)
 
     manifest_path = _PROJECT_ROOT / data_cfg["output"]["splits_dir"] / "selected_split_manifest.json"

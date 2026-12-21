@@ -1,7 +1,7 @@
 """Milestone 4 — Full Frozen Black-Box Adversarial Robustness Evaluation (SWaT 2015 final_test).
 
 Reuses the validated Milestone 4 adversarial infrastructure (`victim_wrapper.py`,
-`attacks.py`, `sampling.py`, `milestone4_pilot.py`) and the sanctioned freeze-guarded
+`attacks.py`, `sampling.py`, `adversarial_pilot.py`) and the sanctioned freeze-guarded
 final-test loader (`load_final_test_with_freeze_guard`).
 
 Evaluates all 10 frozen Phase 2 configurations across 2 threat models
@@ -33,7 +33,7 @@ import pandas as pd
 import yaml
 
 from ml_extension.adversarial.attacks import _import_art_components, run_single_evasion_attempt
-from ml_extension.adversarial.milestone4_pilot import (
+from ml_extension.adversarial.adversarial_pilot import (
     _load_frozen_model_for_inference,
     _load_partition_episode_metadata_filtered,
     _verify_frozen_artifacts_intact,
@@ -46,10 +46,10 @@ from ml_extension.adversarial.victim_wrapper import (
     resolve_mutable_feature_mask,
 )
 from ml_extension.models.loader import load_and_verify_dataset, load_final_test_with_freeze_guard
-from ml_extension.models.milestone3_2_swat2015_benchmark import configure_benchmark_logging
+from ml_extension.models.swat_classical_benchmark import configure_benchmark_logging
 from ml_extension.utils.hashing import sha256_file
 
-logger = logging.getLogger("ml_extension.adversarial.milestone4_final_eval")
+logger = logging.getLogger("ml_extension.adversarial.adversarial_evaluation")
 
 
 def _build_within_model_comparison(df_att: pd.DataFrame) -> pd.DataFrame:
@@ -156,7 +156,7 @@ def run_milestone_4_final_eval(
     cfg_p = (
         Path(config_path)
         if config_path is not None
-        else (_PROJECT_ROOT / "configs" / "milestone_4_swat2015_final_test.yaml")
+        else (_PROJECT_ROOT / "configs" / "adversarial_evaluation.yaml")
     )
     with open(cfg_p, encoding="utf-8") as f:
         m4_cfg = yaml.safe_load(f)
@@ -169,7 +169,7 @@ def run_milestone_4_final_eval(
 
     out_dir = Path(output_dir_override) if output_dir_override else (_PROJECT_ROOT / m4_cfg["output"]["base_dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
-    configure_benchmark_logging(out_dir / "milestone4_final_eval.log")
+    configure_benchmark_logging(out_dir / "adversarial_evaluation.log")
 
     _, _, _, _, _, art_ver = _import_art_components()
     if m4_cfg.get("art_version_pinned") and art_ver != str(m4_cfg["art_version_pinned"]):
@@ -680,7 +680,7 @@ def run_milestone_4_final_eval(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Milestone 4 full frozen adversarial evaluation on final_test.")
-    parser.add_argument("--config", default=None, help="Path to configs/milestone_4_swat2015_final_test.yaml")
+    parser.add_argument("--config", default=None, help="Path to configs/adversarial_evaluation.yaml")
     parser.add_argument("--output-dir", default=None, help="Override output directory")
     args = parser.parse_args()
 
