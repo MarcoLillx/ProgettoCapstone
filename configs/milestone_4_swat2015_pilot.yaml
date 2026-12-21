@@ -1,0 +1,98 @@
+# Milestone 4 — Controlled Black-Box Adversarial Pilot (SWaT 2015 attack_validation)
+# Evaluates all 10 frozen Phase 2 configurations from Milestone 3.3 under two
+# threat models (sensor_only_bounded primary, unconstrained_bounded_baseline secondary)
+# and four ART 1.20.1 black-box attacks (ZOO, HopSkipJump, Boundary, Sign-OPT).
+# Strictly uses `development` for physical feature bounds and `attack_validation`
+# for the pilot. `final_test` is NEVER accessed in this pilot.
+
+milestone: "4_pilot"
+seed: 42
+art_version_pinned: "1.20.1"
+
+data_config_path: "configs/data_swat2015.yaml"
+strategy: "swat2015_s1_chronological_grouped"
+freeze_manifest_path: "outputs/milestone_3_3/methodology_freeze_manifest.json"
+expected_freeze_manifest_sha256: "03a36d9533337748e77ce68600d679b6220d939bea5a418fc734550f27372024"
+feature_schema_path: "dataset/swat2015/manifests/feature_schema.csv"
+
+excluded_physical_features:
+  - "timestamp_raw"
+
+evaluation_partition: "attack_validation"
+
+threat_models:
+  - name: "sensor_only_bounded"
+    role: "primary"
+    mutable_semantic_types: ["physical_continuous"]
+    mutable_mutability_values: ["spoofable"]
+    preserve_discrete_actuators: true
+    description: "Offline bounded continuous sensor perturbations only; all discrete actuators held fixed at original physical values; bounded by development [min, max]."
+  - name: "unconstrained_bounded_baseline"
+    role: "secondary_mathematical_baseline"
+    mutable_semantic_types: ["physical_continuous", "discrete_actuator"]
+    mutable_mutability_values: ["spoofable", "controllable"]
+    preserve_discrete_actuators: false
+    description: "Mathematical baseline allowing continuous real-valued perturbations across all non-constant physical features within development [min, max]; not guaranteed physically realizable."
+
+attacks:
+  - "ZOO"
+  - "HopSkipJump"
+  - "Boundary"
+  - "Sign-OPT"
+
+sampling:
+  pilot_max_samples_per_victim: 5
+  provisional_full_cap_per_victim: 30
+  episode_balanced: true
+
+query_budget:
+  max_queries_per_attempt: 2000
+
+attack_params:
+  ZOO:
+    targeted: false
+    confidence: 0.0
+    learning_rate: 0.05
+    max_iter: 40
+    binary_search_steps: 2
+    initial_const: 1.0
+    abort_early: true
+    use_resize: false
+    use_importance: false
+    nb_parallel_max: 16
+    batch_size: 1
+    variable_h: 0.01
+  HopSkipJump:
+    targeted: false
+    norm: 2
+    max_iter: 20
+    max_eval: 150
+    init_eval: 20
+    init_size: 40
+    batch_size: 64
+  Boundary:
+    targeted: false
+    delta: 0.05
+    epsilon: 0.05
+    step_adapt: 0.667
+    max_iter: 120
+    num_trial: 20
+    sample_size: 20
+    init_size: 40
+    min_epsilon: 0.0
+    batch_size: 64
+  Sign-OPT:
+    targeted: false
+    epsilon: 0.01
+    num_trial: 40
+    max_iter: 80
+    query_limit: 2000
+    k: 15
+    alpha: 0.2
+    beta: 0.005
+    batch_size: 64
+
+generate_plots: false
+
+output:
+  base_dir: "outputs/milestone_4/pilot_attack_validation"
