@@ -19,17 +19,16 @@ All completed experiments were executed in a local Python virtual environment (`
 ---
 
 ## 3. Required Datasets (Not Tracked in Git)
-Raw and canonical datasets are ignored by Git (`.gitignore`) due to file size limits. Pre-packaged dataset archives are provided in the GitHub Release [`v1.0-datasets`](https://github.com/MarcoLillx/ProgettoCapstone/releases/tag/v1.0-datasets):
+Raw and canonical datasets are ignored by Git (`.gitignore`) due to file size limits and **iTrust (SUTD) non-redistribution terms** (the datasets cannot be redistributed publicly or privately).
 
-- **`swat2015_datasets.zip`** → extract into `ProgettoCapstone/` to populate `dataset/Kaggle/merged_swat.csv` and `dataset/swat2015/` (canonical Parquet, feature schema, manifests, and Split S1).
-- **`ciss2020_datasets.zip`** → extract into `ProgettoCapstone/` to populate `dataset/CISS 2020/`, `dataset/ciss_processed.csv`, `dataset/ciss_refined.csv`, `dataset/scaler.pkl`, `dataset/canonical/`, `dataset/manifests/`, and `dataset/splits/`.
+To reproduce from raw data, request access directly from **iTrust, Centre for Research in Cyber Security, Singapore University of Technology and Design** ([SWaT & CISS dataset information](https://www.sutd.edu.sg/itrust/itrust-labs/datasets/dataset-characteristics/swat)) and place the files at the local paths below:
 
 | Dataset | Required Local Path | Role |
 | :--- | :--- | :--- |
 | **SWaT 2015 (primary)** | `dataset/Kaggle/merged_swat.csv` (SHA-256 verified in `configs/data_swat2015.yaml`) | Reconstructed into `dataset/swat2015/canonical/swat2015_attack_v0_canonical.parquet` (Blocks A+D, `449,919` rows, `51` physical features, `35` episodes, Split S1) |
 | **CISS 2020-OL (exploratory)** | 13 raw `.xlsx` files under `dataset/CISS 2020/CISS 2020/` (hashes in `configs/data.yaml`) | Reconstructed into `dataset/canonical/ciss_raw_canonical.parquet` |
 
-> Full reproduction from scratch requires placing these original dataset files at the paths above (either from the `v1.0-datasets` Release or from the original dataset sources). If you extract `swat2015_datasets.zip`, `dataset/swat2015/` is also ready for immediate training/evaluation without rerunning `prepare`.
+> **Dataset Credit:** Explicit credit is given to *iTrust, Centre for Research in Cyber Security, Singapore University of Technology and Design* for the SWaT and CISS 2020-OL datasets. Full reproduction from scratch is only possible if these original dataset files are obtained from iTrust and placed at the paths above.
 
 ---
 
