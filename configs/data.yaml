@@ -1,0 +1,239 @@
+# ml_extension - Data Layer Configuration
+# =========================================
+
+# Raw data location (relative to project root)
+# No symlinks/junctions used; exact path directly pointed to
+raw_data:
+  base_dir: "dataset/CISS 2020"
+  ciss_subdir: "CISS 2020"
+  file_patterns:
+    - "CISS2020_OL*.xlsx"
+  target_patterns:
+    - "Target*.xlsx"
+
+# Column aliases for label and metadata detection across files/sessions
+aliases:
+  attack_id:
+    - "Attack Id"
+    - "Attack ID"
+    - "attack_id"
+    - "attack id"
+  attack_name:
+    - "Attack Name"
+    - "attack_name"
+    - "attack name"
+  attack_state:
+    - "Attack State"
+    - "Attack Stat"
+    - "attack_state"
+    - "attack_stat"
+  attack_target:
+    - "Attack Target"
+    - "Attack Tar"
+    - "attack_target"
+    - "attack_tar"
+  attack_type:
+    - "Attack Type"
+    - "Attack Typ"
+    - "attack_type"
+    - "attack_typ"
+  intent:
+    - "Intent"
+    - "Attack Int"
+    - "attack_int"
+    - "intent"
+  attack_mode:
+    - "Attack Mode"
+    - "Attack Mod"
+    - "attack_mode"
+    - "attack_mod"
+  attack_outcome:
+    - "Attack Outcome"
+    - "Attack Out"
+    - "attack_outcome"
+    - "attack_out"
+  target_selection:
+    - "Target Selection"
+    - "Target Sel"
+    - "target_selection"
+    - "target_sel"
+  entry_point:
+    - "Entry Point"
+    - "Entry Poin"
+    - "entry_point"
+    - "entry_poin"
+  asd:
+    - "ASD"
+    - "Point ASD"
+    - "point_asd"
+    - "asd"
+  attacker:
+    - "Attacker"
+    - "attacker"
+  attack_subid:
+    - "Attack Subid"
+    - "Attack Sub"
+    - "attack_subid"
+    - "attack_sub"
+  timestamp:
+    - "Timestamp"
+    - "timestamp"
+    - "Time"
+    - "time"
+
+label_columns:
+  normal_values:
+    - "None"
+    - ""
+    - "nan"
+    - "NaN"
+    - "normal"
+    - "Normal"
+
+# Timestamp configuration
+timestamp:
+  column_aliases:
+    - "Timestamp"
+    - "timestamp"
+    - "Time"
+    - "time"
+  expected_interval_seconds: 1
+  episode_gap_threshold_seconds: 60
+  partition_boundary_gap_seconds: 10
+  campaign_gap_threshold_seconds: 3600
+  campaign_gap_sensitivity_thresholds:
+    - 30
+    - 60
+    - 300
+    - 3600
+
+# Session boundary / continuity group configuration
+continuity:
+  # Configurable time-based window for AM/PM session boundary comparison
+  boundary_window_seconds: 600
+  max_gap_seconds: 10
+
+# Feature classification and mutability
+features:
+  audit_metadata:
+    - "Timestamp"
+    - "Annotation"
+    - "Other Anomalies"
+    - "source_file"
+    - "source_session"
+    - "source_file_hash"
+    - "original_row_index"
+    - "sample_id"
+    - "attack_positive_run_id"
+    - "attack_scenario_id"
+    - "attack_campaign_id"
+    - "attack_episode_id"
+    - "normal_block_id"
+    - "binary_label"
+    - "normalized_timestamp"
+    - "continuity_group"
+    - "partition"
+    - "n_missing_physical"
+    - "missing_physical_fraction"
+    - "all_physical_missing"
+    - "model_eligible"
+    - "timestamp_raw"
+    - "physical_fingerprint"
+    - "has_attack_id_column"
+    - "has_attack_name_column"
+    - "scenario_key_source"
+    - "final_scenario_key"
+    - "binary_label_resolution_reason"
+    - "split_strategy"
+    - "split_version"
+    - "split_content_hash"
+    - "split_hash"
+
+  # Direct label leakage columns (attack metadata)
+  direct_leakage:
+    - "Attack Hash"
+    - "Attack Name"
+    - "Attack State"
+    - "Attack Target"
+    - "Attack Type"
+    - "Intent"
+    - "Attack Mode"
+    - "Attack Outcome"
+    - "Target Selection"
+    - "Entry Point"
+    - "ASD"
+    - "Attacker"
+    - "Attack Id"
+    - "Attack Subid"
+    # Also include abbreviated variants in classification
+    - "Attack Stat"
+    - "Attack Tar"
+    - "Attack Typ"
+    - "Attack Int"
+    - "Attack Mod"
+    - "Attack Out"
+    - "Target Sel"
+    - "Entry Poin"
+    - "Attack Sub"
+    - "Point ASD"
+
+  # Potentially indirect leakage - excluded from default feature set
+  potentially_indirect_leakage:
+    - "PLC1"
+    - "PLC2"
+    - "PLC3"
+    - "PLC4"
+    - "PLC5"
+    - "PLC6"
+
+  # Ambiguous / audit-only - excluded pending semantic validation
+  ambiguous_audit_only:
+    - "P1SA1"
+    - "Plant"
+
+# Split configuration
+splitting:
+  seed: 42
+  strategy: "chronological_grouped_v2"
+  version: "proposed_split_v1"
+  primary_strategy: "chronological_grouped_v2"
+  sensitivity_strategy: "diversity_balanced_grouped_v2"
+  candidate_strategies:
+    - "chronological_grouped_v2"
+    - "diversity_balanced_grouped_v2"
+    - "hybrid_grouped_v1"
+  recommended_primary_strategy: "chronological_grouped_v2"
+  targets:
+    development:
+      midpoint: 0.45
+      min_fraction: 0.40
+      max_fraction: 0.55
+    attack_validation:
+      midpoint: 0.25
+      min_fraction: 0.15
+      max_fraction: 0.30
+    final_test:
+      midpoint: 0.30
+      min_fraction: 0.25
+      max_fraction: 0.35
+  min_attack_rows_per_partition: 2
+  min_episodes_per_partition: 1
+
+# Duplicate policy
+duplicates:
+  exact_group_policy: "same_partition"
+  auto_delete: false
+
+# Output paths (relative to project root)
+output:
+  canonical_dir: "dataset/canonical"
+  manifests_dir: "dataset/manifests"
+  splits_dir: "dataset/splits"
+  legacy_dir: "dataset/legacy"
+  canonical_filename: "ciss_raw_canonical.parquet"
+
+# Strict validation
+validation:
+  strict: true
+  strict_numeric: true
+  strict_labels: true

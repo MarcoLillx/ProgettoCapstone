@@ -1,0 +1,219 @@
+# ml_extension - Milestone 3.2B SWaT 2015 Canonical Data Layer Configuration
+# ==========================================================================
+# Strictly isolated from frozen CISS 2020-OL configs/data.yaml and outputs/milestone_1..3_1/.
+# Source file dataset/Kaggle/merged_swat.csv is read-only and never modified.
+
+dataset_id: "swat_2015_blocks_ad_canonical"
+milestone: "3.2B"
+
+raw_data:
+  source_csv_path: "dataset/Kaggle/merged_swat.csv"
+  expected_sha256: "5472928b8faf51430f4490628c6fe99487d58d5826a41460ab26aee69dde22a4"
+  expected_file_size_bytes: 426855390
+  expected_raw_rows: 1441719
+  expected_raw_cols: 53
+  inferred_upstream_source: "inferred_SWaT_Dataset_Attack_v0"
+  blocks:
+    Block_A:
+      start_row: 0
+      end_row: 395298
+      expected_rows: 395298
+      expected_label: "Normal"
+      expected_seven_feature_na_pct: 0.0
+      include_in_reconstruction: true
+    Block_B:
+      start_row: 395298
+      end_row: 892098
+      expected_rows: 496800
+      expected_label: "Normal"
+      expected_seven_feature_na_pct: 100.0
+      include_in_reconstruction: false
+    Block_C:
+      start_row: 892098
+      end_row: 1387098
+      expected_rows: 495000
+      expected_label: "Normal"
+      expected_seven_feature_na_pct: 100.0
+      include_in_reconstruction: false
+    Block_D:
+      start_row: 1387098
+      end_row: 1441719
+      expected_rows: 54621
+      expected_label: "Attack"
+      expected_seven_feature_na_pct: 0.0
+      include_in_reconstruction: true
+
+timestamp:
+  raw_column: " Timestamp"
+  stripped_column: "Timestamp"
+  parse_format: "%d/%m/%Y %I:%M:%S %p"
+  expected_interval_seconds: 1.0
+  episode_gap_threshold_seconds: 60.0
+  expected_start_timestamp: "2015-12-28 10:00:00"
+  expected_end_timestamp: "2016-01-02 14:59:59"
+  expected_reconstructed_rows: 449919
+  expected_normal_rows: 395298
+  expected_attack_rows: 54621
+  expected_1s_transitions: 449917
+  expected_logging_gaps_gt_1s: 1
+  expected_max_logging_gap_seconds: 82.0
+  expected_logging_gap_start: "2015-12-31 21:00:36"
+  expected_logging_gap_end: "2015-12-31 21:01:58"
+  expected_contiguous_episodes: 35
+
+labels:
+  raw_column: "Normal/Attack"
+  normal_token: "Normal"
+  attack_token: "Attack"
+
+# Feature classification and predictor isolation
+# All 51 raw physical features are preserved without constant/correlation pruning;
+# constant and correlation filtering are deferred strictly to fold-local preprocessing.
+features:
+  expected_physical_feature_count: 51
+  expected_continuous_sensor_count: 25
+  expected_discrete_actuator_count: 26
+  audit_metadata:
+    - "Timestamp"
+    - "timestamp_raw"
+    - "normalized_timestamp"
+    - "source_file"
+    - "source_session"
+    - "source_file_hash"
+    - "source_block"
+    - "inferred_upstream_source"
+    - "original_row_index"
+    - "chronological_row_index"
+    - "sample_id"
+    - "attack_episode_id"
+    - "normal_block_id"
+    - "binary_label"
+    - "continuity_group"
+    - "partition"
+    - "n_missing_physical"
+    - "missing_physical_fraction"
+    - "all_physical_missing"
+    - "model_eligible"
+    - "physical_fingerprint"
+    - "split_strategy"
+    - "split_version"
+    - "split_content_hash"
+    - "split_hash"
+  direct_leakage:
+    - "Normal/Attack"
+    - "raw_label"
+  potentially_indirect_leakage: []
+  ambiguous_audit_only: []
+
+# Approved Split S1: Dec 28-30 development (k=5 quiet-gap continuity groups),
+# Dec 31 one-shot attack_validation, Jan 1-2 strictly sealed final_test.
+splitting:
+  seed: 42
+  strategy: "swat2015_s1_chronological_grouped"
+  version: "swat2015_split_s1_v1"
+  primary_strategy: "swat2015_s1_chronological_grouped"
+  recommended_primary_strategy: "swat2015_s1_chronological_grouped"
+  candidate_strategies:
+    - "swat2015_s1_chronological_grouped"
+  min_quiet_buffer_minutes: 55.0
+  continuity_groups:
+    - group_id: "SWAT15_CG_01"
+      partition: "development"
+      cv_fold_k5: 1
+      start_ts: "2015-12-28 10:00:00"
+      end_ts: "2015-12-28 23:59:59"
+      expected_rows: 50400
+      expected_attacks: 4466
+      expected_episodes: 8
+    - group_id: "SWAT15_CG_02"
+      partition: "development"
+      cv_fold_k5: 2
+      start_ts: "2015-12-29 00:00:00"
+      end_ts: "2015-12-29 13:29:59"
+      expected_rows: 48600
+      expected_attacks: 1661
+      expected_episodes: 4
+    - group_id: "SWAT15_CG_03"
+      partition: "development"
+      cv_fold_k5: 3
+      start_ts: "2015-12-29 13:30:00"
+      end_ts: "2015-12-29 23:59:59"
+      expected_rows: 37800
+      expected_attacks: 2555
+      expected_episodes: 5
+    - group_id: "SWAT15_CG_04"
+      partition: "development"
+      cv_fold_k5: 4
+      start_ts: "2015-12-30 00:00:00"
+      end_ts: "2015-12-30 13:29:59"
+      expected_rows: 48600
+      expected_attacks: 1630
+      expected_episodes: 3
+    - group_id: "SWAT15_CG_05"
+      partition: "development"
+      cv_fold_k5: 5
+      start_ts: "2015-12-30 13:30:00"
+      end_ts: "2015-12-30 23:59:59"
+      expected_rows: 37800
+      expected_attacks: 1445
+      expected_episodes: 1
+    - group_id: "SWAT15_CG_06"
+      partition: "attack_validation"
+      cv_fold_k5: null
+      start_ts: "2015-12-31 00:00:00"
+      end_ts: "2015-12-31 23:59:59"
+      expected_rows: 86319
+      expected_attacks: 37559
+      expected_episodes: 4
+    - group_id: "SWAT15_CG_07"
+      partition: "final_test"
+      cv_fold_k5: null
+      start_ts: "2016-01-01 00:00:00"
+      end_ts: "2016-01-01 23:59:59"
+      expected_rows: 86400
+      expected_attacks: 2167
+      expected_episodes: 5
+    - group_id: "SWAT15_CG_08"
+      partition: "final_test"
+      cv_fold_k5: null
+      start_ts: "2016-01-02 00:00:00"
+      end_ts: "2016-01-02 14:59:59"
+      expected_rows: 54000
+      expected_attacks: 3138
+      expected_episodes: 5
+
+prepared_evaluation_protocol:
+  final_test_status: "SEALED"
+  final_test_descriptive_audit_disclosure: >-
+    Observations assigned to final_test (2016-01-01 00:00:00 through 2016-01-02 14:59:59,
+    140,400 rows) contributed to Milestone 3.2A file-wide descriptive data-hygiene auditing
+    (missingness, timestamp continuity, episode boundary cataloging, exact duplicate/collision
+    auditing, and full-window descriptive summaries) prior to split freezing. They remain
+    strictly sealed against all model fitting, preprocessing estimation, feature filtering,
+    hyperparameter tuning, threshold calibration, and predictive evaluation.
+  required_reporting_metrics:
+    - "row_level: PR-AUC (Average Precision), Attack-class F1, ROC-AUC, Precision, Recall, FPR, Recall@FPR(0.1%, 1%, 5%)"
+    - "macro_per_episode_recall: unweighted mean of within-episode point recall across distinct episodes"
+    - "episode_detection_rate: fraction of distinct episodes with at least one predicted positive alarm"
+    - "detection_latency_seconds: elapsed seconds (and rows) from episode start to first predicted positive alarm on detected episodes"
+    - "false_alarms_per_hour: point false positives per normal operating hour and contiguous false-alarm runs per normal operating hour"
+    - "ep22_excluded_validation_sensitivity: attack_validation evaluation repeated excluding SWAT15_EP_22 (50,419 rows, EP_23..EP_25, 3.29% prevalence)"
+  validation_ep22_sensitivity:
+    excluded_episode_id: "SWAT15_EP_22"
+    expected_full_validation_rows: 86319
+    expected_full_validation_attacks: 37559
+    expected_ep22_excluded_rows: 50419
+    expected_ep22_excluded_attacks: 1659
+    expected_ep22_excluded_episodes: 3
+
+output:
+  canonical_dir: "dataset/swat2015/canonical"
+  manifests_dir: "dataset/swat2015/manifests"
+  splits_dir: "dataset/swat2015/splits"
+  canonical_filename: "swat2015_attack_v0_canonical.parquet"
+  milestone_report_dir: "outputs/milestone_3_2/canonical_reconstruction"
+
+validation:
+  strict: true
+  strict_numeric: true
+  strict_labels: true

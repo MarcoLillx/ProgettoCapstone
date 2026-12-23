@@ -1,0 +1,85 @@
+# ml_extension - Model Layer Configuration (Milestone 2)
+# =========================================================
+
+milestone: 2
+strategy: "chronological_grouped_v2"
+seed: 42
+
+feature_configs:
+  - "full_physical"
+  - "refined_physical"
+
+# ── Allowed model features (58 physical features, excluding timestamp_raw) ──
+# Determined by feature_schema.csv (allowed_as_model_feature == True)
+# minus timestamp_raw (raw timestamp excluded per user directive)
+excluded_physical_features:
+  - "timestamp_raw"
+
+cv:
+  requested_k: "auto"
+  selection_rule: "largest_feasible"
+
+allowed_partitions:
+  phase_1: ["development"]
+  phase_2: ["development", "attack_validation"]
+  forbidden: ["final_test"]
+
+active_classifiers:
+  - "LogReg"
+  - "DT"
+  - "RF"
+  - "XGB"
+
+enable_transformer: false
+
+classifiers:
+  LogReg:
+    max_iter: 2000
+    class_weight: "balanced"
+    solver: "lbfgs"
+  DT:
+    max_depth: 15
+    class_weight: "balanced"
+  RF:
+    n_estimators: 100
+    class_weight: "balanced"
+    n_jobs: -1
+  XGB:
+    n_estimators: 100
+    max_depth: 6
+    learning_rate: 0.1
+    eval_metric: "logloss"
+    n_jobs: -1
+    # scale_pos_weight computed per fold [C5]
+  FeatureTokenTransformer:
+    d_model: 64
+    n_heads: 4
+    n_layers: 2
+    dropout: 0.1
+    lr: 0.001
+    batch_size: 512
+    max_epochs: 15
+    patience: 5
+
+preprocessing:
+  missing_sentinels: ["", "None", "NaN", "nan", "none", "null"]
+  raise_on_unexpected_non_numeric: true
+  drop_allnonfinite_training_cols: true
+  correlation_method: "spearman"
+  correlation_threshold: 0.95
+  correlation_removal_rule: "drop_higher_alphabetical_index"
+
+threshold_calibration:
+  method: "precision_recall_curve"
+  tie_break_order:
+    - "max_f1"
+    - "lower_fnr"
+    - "lower_fpr"
+    - "higher_threshold"
+
+evaluation:
+  primary_metric: "cross_fitted_attack_f1"
+  deployment_diagnostic: "pooled_oof_calibrated_f1"
+
+output:
+  base_dir: "outputs/milestone_2"
