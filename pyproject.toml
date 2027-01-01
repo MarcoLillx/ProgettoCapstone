@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cross-layer-ot-ids"
+version = "0.1.0"
+description = "Cross-Layer (Physical + Network) Adversarial-Resilient IDS Framework for SWaT and SANDI-2024"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyarrow>=16.0",
+    "scikit-learn>=1.5",
+    "xgboost>=2.1",
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
+    "joblib>=1.4",
+    "pyyaml>=6.0",
+    "adversarial-robustness-toolbox>=1.18",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+xai = [
+    "shap>=0.46",
+]
+dl = [
+    "torch>=2.4",
+]
+agent = [
+    "langgraph>=0.2",
+    "langchain>=0.3",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["framework*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-v --tb=short"

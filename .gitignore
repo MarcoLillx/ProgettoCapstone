@@ -44,3 +44,10 @@ figure/**/*.jpg
 # --- OS generated files ---
 .DS_Store
 Thumbs.db
+
+# --- Altro ---
+milestone_1_data_layer.md
+.pytest_cache/
+outputs/
+results_sandi2024/
+doc/itasec.pdf

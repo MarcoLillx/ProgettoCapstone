@@ -1,0 +1,70 @@
+# SWaT / CISS 2020 (Level 0 Physical Sensors & Actuators)
+dataset_name: swat_ciss2020
+domain: physical_water_treatment
+adapter: swat
+seed: 42
+
+paths:
+  raw_excel_dir: dataset/CISS 2020
+  processed_csv: dataset/ciss_processed.csv
+  output_dir: results_sandi2024/data/swat_ciss2020
+
+ingestion:
+  prefer_raw_excel: false
+  max_normal_samples: 30000
+  keep_all_attacks: true
+  float_dtype: float32
+
+leakage:
+  # All attack metadata, PLC/plant identifiers, and non-sensor columns
+  drop_columns:
+    - Timestamp
+    - Annotation
+    - Other
+    - Attack Id
+    - Attack ID
+    - Attack Name
+    - Attack Stat
+    - Attack Tar
+    - Attack Typ
+    - Attack Int
+    - Attack Mod
+    - Attack Out
+    - Attack Sub
+    - Attack Hash
+    - Attack Start
+    - Attack End
+    - Target Sel
+    - Entry Poin
+    - Attacker
+    - Intent
+    - ASD
+    - Point ASD
+    - Plant
+    - P1SA1
+    - PLC1
+    - PLC2
+    - PLC3
+    - PLC4
+    - PLC5
+    - PLC6
+
+split:
+  train_ratio: 0.60
+  attack_pool_ratio: 0.20
+  test_ratio: 0.20
+  stratify_by:
+    - Label
+  seed: 42
+
+preprocessing:
+  scaler: minmax
+  clip_range: [0.0, 1.0]
+  replace_inf_with_nan: true
+  imputation: zero
+
+feature_engineering:
+  remove_constant: true
+  correlation_threshold: 0.98
+  correlation_method: pearson
+  threshold_sweep: [0.90, 0.95, 0.98, 0.99]

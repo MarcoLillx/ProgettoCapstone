@@ -1,0 +1,171 @@
+# SANDI-2024 IEC 61850 (tshark GOOSE / SV Substation Frames)
+dataset_name: sandi_iec61850
+domain: substation_network_iec61850
+adapter: sandi_iec61850
+seed: 42
+
+paths:
+  source_dir: dataset/SANDI-2024/processed-iec61850/processed/iec61850
+  output_dir: results_sandi2024/data/sandi_iec61850
+
+ingestion:
+  chunksize: 100000
+  float_dtype: float32
+  exclude_ptp: true
+  # Strictly whitelisted raw columns read via usecols (never loads all 1,194 columns!)
+  # Notice: frame.protocols is read ONLY for protocol_family filtering/metadata and
+  # is strictly dropped before producing X!
+  read_columns:
+    - Label
+    - frame.protocols
+    - frame.time_delta
+    - frame.len
+    - frame.cap_len
+    - goose.length
+    - goose.confRev
+    - goose.timeAllowedtoLive
+    - goose.stNum
+    - goose.sqNum
+    - goose.simulation
+    - goose.ndsCom
+    - goose.numDatSetEntries
+    - goose.allData
+    - goose.reserve1
+    - goose.reserve2
+    - goose.boolean
+    - goose.bit_string
+    - goose.integer
+    - goose.Data
+    - sv.length
+    - sv.noASDU
+    - sv.seqASDU
+    - sv.smpCnt
+    - sv.confRev
+    - sv.smpSynch
+    - sv.reserve1
+    - sv.reserve2
+    - sv.seqData
+
+  # Protocol-balanced stratified sampling (100,000 rows total):
+  # Normal = 50,000 (25,000 GOOSE + 25,000 SV)
+  # Attack = 50,000 (25,000 GOOSE + 25,000 SV)
+  # Guarantees P(Attack | GOOSE) == P(Attack | SV) == 0.50 (zero protocol-type shortcut).
+  file_quotas:
+    - rel_path: attack-free-data/capture61850-attackfree.csv
+      binary_label: 0
+      attack_subtype: attackfree_goose
+      has_fault: 0
+      site: granada_real
+      quotas:
+        goose: 25000
+        sv: 0
+    - rel_path: attack-free-data/capture61850-attackfree_normalfault.csv
+      binary_label: 0
+      attack_subtype: attackfree_normalfault
+      has_fault: 1
+      site: zaragoza_lab
+      quotas:
+        goose: 0
+        sv: 25000
+    - rel_path: attack-data/capture61850-floodattack_withfault.csv
+      binary_label: 1
+      attack_subtype: floodattack_withfault
+      has_fault: 1
+      site: zaragoza_lab
+      quotas:
+        goose: 12500
+        sv: 5000
+    - rel_path: attack-data/capture61850-floodattack_withoutfault.csv
+      binary_label: 1
+      attack_subtype: floodattack_withoutfault
+      has_fault: 0
+      site: zaragoza_lab
+      quotas:
+        goose: 12500
+        sv: 5000
+    - rel_path: attack-data/capture61850-fuzzyattack_withfault.csv
+      binary_label: 1
+      attack_subtype: fuzzyattack_withfault
+      has_fault: 1
+      site: zaragoza_lab
+      quotas:
+        goose: 0
+        sv: 5000
+    - rel_path: attack-data/capture61850-fuzzyattack_withoutfault.csv
+      binary_label: 1
+      attack_subtype: fuzzyattack_withoutfault
+      has_fault: 0
+      site: zaragoza_lab
+      quotas:
+        goose: 0
+        sv: 5000
+    - rel_path: attack-data/capture61850-replay.csv
+      binary_label: 1
+      attack_subtype: replay
+      has_fault: 0
+      site: zaragoza_lab
+      quotas:
+        goose: 0
+        sv: 5000
+
+leakage:
+  # Explicitly stripped before ML (even if ever encountered)
+  drop_columns:
+    - frame.protocols
+    - eth.src
+    - eth.dst
+    - eth.addr
+    - eth.type
+    - ip.src
+    - ip.dst
+    - tcp.srcport
+    - tcp.dstport
+    - tcp.seq
+    - tcp.ack
+    - goose.gocbRef
+    - goose.datSet
+    - goose.goID
+    - goose.appid
+    - goose.t
+    - goose.utc_time
+    - sv.svID
+    - sv.datSet
+    - sv.appid
+    - sv.gmidentity
+    - sv.refrTm
+  # Metadata columns stored in Parquet for subgroup evaluation ONLY (dropped from X)
+  metadata_columns:
+    - attack_subtype
+    - has_fault
+    - protocol_family
+    - site
+  forbidden_patterns:
+    - "(?i)^eth\\."
+    - "(?i)^ip\\."
+    - "(?i)^tcp\\.(src|dst)port"
+    - "(?i)gocbref|\\.datset$|\\.goid$|\\.svid$|\\.appid$|gmidentity"
+    - "(?i)clockidentity|uuid|timestamp|frame\\.time($|_epoch|_relative)|goose\\.t$|refrtm"
+    - "(?i)^frame\\.protocols$"
+    - "(?i)^frame\\.number$|^frame\\.file_off$"
+
+split:
+  train_ratio: 0.60
+  attack_pool_ratio: 0.20
+  test_ratio: 0.20
+  stratify_by:
+    - Label
+    - attack_subtype
+    - protocol_family
+  seed: 42
+
+preprocessing:
+  scaler: minmax
+  clip_range: [0.0, 1.0]
+  replace_inf_with_nan: true
+  imputation: zero
+
+feature_engineering:
+  remove_constant: true
+  correlation_threshold: 0.98
+  correlation_method: pearson
+  threshold_sweep: [0.90, 0.95, 0.98, 0.99]

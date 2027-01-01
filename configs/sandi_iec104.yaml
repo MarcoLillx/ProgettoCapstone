@@ -1,0 +1,65 @@
+# SANDI-2024 IEC 104 (CICFlowMeter TCP/IP Flows)
+dataset_name: sandi_iec104
+domain: substation_network_iec104
+adapter: sandi_iec104
+seed: 42
+
+paths:
+  source_dir: dataset/SANDI-2024/processed-iec104/processed/iec104
+  output_dir: results_sandi2024/data/sandi_iec104
+
+ingestion:
+  chunksize: 100000
+  float_dtype: float32
+  save_full_parquet: true
+  normal_labels:
+    - attackfree
+  # Primary experiment subset policy:
+  # Retain 100% of all 255 attackfree flows + 100% of all rare attack subtypes,
+  # cap dosattack (304,627 rows) so one SYN flood does not compose 95% of data.
+  subset_caps:
+    attackfree: null
+    mitmattack: null
+    floodattack: null
+    fuzzyattack: null
+    iec104starvationattack: null
+    ntpddosattack: null
+    portscanattack: null
+    dosattack: 15000
+
+leakage:
+  # Strict topology/testbed/session leakage removal (includes Dst Port!)
+  drop_columns:
+    - Flow ID
+    - Src IP
+    - Src Port
+    - Dst IP
+    - Dst Port
+    - Timestamp
+  # Regex patterns checked by automated leakage audit tests
+  forbidden_patterns:
+    - "(?i)^flow\\s*id$"
+    - "(?i)(src|dst)\\s*(ip|port)"
+    - "(?i)timestamp"
+    - "(?i)mac|eth\\."
+
+split:
+  train_ratio: 0.60
+  attack_pool_ratio: 0.20
+  test_ratio: 0.20
+  stratify_by:
+    - Label
+    - attack_subtype
+  seed: 42
+
+preprocessing:
+  scaler: minmax
+  clip_range: [0.0, 1.0]
+  replace_inf_with_nan: true
+  imputation: train_median
+
+feature_engineering:
+  remove_constant: true
+  correlation_threshold: 0.98
+  correlation_method: pearson
+  threshold_sweep: [0.90, 0.95, 0.98, 0.99]
