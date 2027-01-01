@@ -426,8 +426,10 @@ def _draw_box(
     ax.add_patch(patch)
     lines = text.split("\n")
     if bold_first and len(lines) > 1:
-        ax.text(x + w / 2, y + h * 0.67, lines[0], ha="center", va="center", fontsize=fontsize, fontweight="bold", color="#1a202c")
-        ax.text(x + w / 2, y + h * 0.30, "\n".join(lines[1:]), ha="center", va="center", fontsize=fontsize - 0.7, color="#2d3748")
+        title_frac = 0.76 if len(lines) >= 4 else 0.67
+        body_frac = 0.33 if len(lines) >= 4 else 0.30
+        ax.text(x + w / 2, y + h * title_frac, lines[0], ha="center", va="center", fontsize=fontsize, fontweight="bold", color="#1a202c")
+        ax.text(x + w / 2, y + h * body_frac, "\n".join(lines[1:]), ha="center", va="center", fontsize=fontsize - 0.7, color="#2d3748")
     else:
         ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fontsize, fontweight="bold" if bold_first else "normal", color="#1a202c")
 
@@ -466,7 +468,7 @@ def figA_ml_pipeline_workflow() -> None:
     ax.text(0.835, 0.642, "SEALED FINAL TEST (Jan 1–2)\n140,400 rows | Freeze-Guarded", ha="center", va="center", fontsize=6.7, fontweight="bold", color="#276749")
 
     # Boxes inside each partition lane
-    _draw_box(ax, 0.03, 0.46, 0.27, 0.13, "3. Fold-Local Prep & CV\nFull (43) vs. Refined (35)\nAP Grid Search (580 fits)", "#ffffff", "#2b6cb0", fontsize=6.8)
+    _draw_box(ax, 0.03, 0.46, 0.27, 0.13, "3. Fold-Local Prep & CV\nFull (43) vs. Refined (35)\nModel training and evaluation\n(580 nominal fits)", "#ffffff", "#2b6cb0", fontsize=6.4)
     _draw_box(ax, 0.03, 0.285, 0.27, 0.13, "4. Calibration & Freeze\nPooled OOF tau_deploy\n10 SHA-256 frozen models", "#ffffff", "#2b6cb0", fontsize=6.8)
     _draw_arrow(ax, 0.165, 0.46, 0.165, 0.415, color="#2b6cb0")
 
