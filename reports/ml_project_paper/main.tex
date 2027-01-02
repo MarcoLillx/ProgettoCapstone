@@ -16,6 +16,8 @@
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{caption}
 \usepackage{subcaption}
+\usepackage{flafter}
+\usepackage[section]{placeins}
 
 \hypersetup{
   colorlinks=true,
@@ -71,7 +73,7 @@ Three adjustments were made relative to the initial project abstract: (1)~random
 \section{Related Work}
 The Secure Water Treatment (SWaT) testbed~\citep{mathur2016swat} and its operational attack dataset~\citep{goh2017dataset} are standard benchmarks for ICS intrusion detection. Because industrial plants run normally most of the time, datasets are strongly imbalanced: a trivial ``always normal'' classifier exceeds $96\%$ accuracy while detecting zero attacks. Precision, Recall, Attack F1, and Average Precision (AP, summarizing precision across thresholds) therefore measure rare-event detection far better than accuracy. Grouping telemetry chronologically further prevents near-duplicate timestamps from leaking across splits.
 
-In black-box evasion, an attacker queries only model outputs without gradient access, using frameworks such as the Adversarial Robustness Toolbox (ART)~\citep{nicolae2018art}. Score-based attacks like ZOO~\citep{chen2017zoo} query predicted probabilities to estimate coordinate gradients via finite differences. Decision-based (hard-label) attacks---Boundary~\citep{brendel2018decision}, HopSkipJump~\citep{chen2020hopskipjumpattack}, and Sign-OPT~\citep{cheng2020signopt}---observe only the discrete class output, starting from a point classified as normal and searching toward the decision boundary. Prior work by \citet{barletta2024blackbox} studied black-box adversarial ML attacks on automotive IDS and their security impact. We evaluate all four attacks across four classical models and a tabular Feature-Token Transformer~\citep{gorishniy2021revisiting} under frozen deployment thresholds, actuator constraints, and strict query budgets.
+In adversarial ML, black-box evasion studies how attackers fool a deployed model using only query access, supported by libraries such as the Adversarial Robustness Toolbox (ART)~\citep{nicolae2018art}. Prior methods span score-based attacks like ZOO~\citep{chen2017zoo} and hard-label decision-based attacks including Boundary~\citep{brendel2018decision}, HopSkipJump~\citep{chen2020hopskipjumpattack}, and Sign-OPT~\citep{cheng2020signopt}. In cyber-physical security, \citet{barletta2024blackbox} studied black-box adversarial ML attacks on automotive IDS and their security impact. We evaluate all four attacks across four classical models and a tabular Feature-Token Transformer~\citep{gorishniy2021revisiting} under frozen deployment thresholds, actuator constraints, and strict query budgets.
 
 % ============================================================================
 % 3. METHODOLOGY
@@ -79,7 +81,7 @@ In black-box evasion, an attacker queries only model outputs without gradient ac
 \section{Methodology}
 \autoref{fig:pipeline} outlines our experimental workflow. Detailed scripts, YAML configurations, and reproduction instructions are available in \texttt{REPRODUCING.md} in the project repository.
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/figA_ml_pipeline_workflow.pdf}
   \caption{End-to-end ML and adversarial pipeline separating development, validation, and final test access.}
@@ -98,7 +100,7 @@ Splitting at quiet normal intervals ($\ge 55$ minutes) yielded eight continuity 
   \item \textbf{Final Test (2 groups, Jan~1--2):} $140{,}400$ rows, $5{,}305$ attacks ($3.78\%$), $10$ episodes (\texttt{EP\_26}--\texttt{EP\_35}). Kept locked until models and protocols were frozen, then evaluated once for clean detection and once for adversarial robustness.
 \end{itemize}
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig1_dataset_chronological_splits.pdf}
   \caption{SWaT~2015 chronological split (\texttt{Split~S1}, $449{,}919$ rows), showing normal/attack counts, episodes, and attack prevalence per continuity group.}
@@ -125,9 +127,15 @@ Grid search selects hyperparameters via 5-fold group-held-out CV maximizing Aver
 where $\tau_{\text{deploy}}$ maximizes Attack F1 on pooled out-of-fold development probabilities. Fold thresholds during CV are calibrated via nested inner folds to avoid threshold overfitting, though reusing the same 5 folds for hyperparameter tuning can leave development CV F1 slightly optimistic. All ten models, preprocessors, and thresholds are frozen before accessing the final test set.
 
 \subsection{Black-Box Adversarial Protocol}
-\autoref{fig:adv_workflow} summarizes the adversarial protocol built with ART~1.20.1~\citep{nicolae2018art}. Each frozen model faces four untargeted binary evasion attacks: score-based ZOO~\citep{chen2017zoo} and decision-based HopSkipJump~\citep{chen2020hopskipjumpattack}, Boundary~\citep{brendel2018decision}, and Sign-OPT~\citep{cheng2020signopt}.
+In a \textbf{black-box evasion attack}, the attacker has no access to the classifier's architecture, parameters, training data, or internal gradients, and can only submit inputs and observe predictions. At inference time, the goal is to perturb an initially detected attack sample so that the frozen IDS misclassifies it as Normal. \autoref{fig:adv_workflow} summarizes our protocol built with ART~1.20.1~\citep{nicolae2018art}, evaluating four untargeted binary evasion attacks across two black-box families:
+\begin{itemize}
+  \item \textbf{ZOO (Score-Based)~\citep{chen2017zoo}:} Queries the model's predicted probabilities, perturbs individual features slightly to estimate coordinate gradients via finite differences, and iteratively updates the input to push the attack score below the threshold.
+  \item \textbf{Boundary (Decision-Based)~\citep{brendel2018decision}:} Observes only the binary alert; starting from a random input already classified as Normal, it performs a random walk that stays on the Normal side while gradually moving closer to the original attack sample.
+  \item \textbf{HopSkipJump (Decision-Based)~\citep{chen2020hopskipjumpattack}:} Observes only binary decisions; starting from a Normal-classified point, it locates the decision boundary via binary search, estimates the boundary direction from nearby hard-label queries, and iteratively steps closer to the original sample.
+  \item \textbf{Sign-OPT (Decision-Based)~\citep{cheng2020signopt}:} Observes only binary decisions; it probes random directions to find an initial boundary crossing, then uses hard-label queries to estimate the sign of the directional derivative and refine the direction minimizing distance to the boundary.
+\end{itemize}
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/figB_adversarial_workflow.pdf}
   \caption{Per-victim black-box evasion workflow: TP sampling, primary/secondary perturbation spaces, source-enclosing box mapping, $2{,}000$-query cap, and verification.}
@@ -137,13 +145,22 @@ where $\tau_{\text{deploy}}$ maximizes Attack F1 on pooled out-of-fold developme
 \paragraph{Threshold Alignment and Conditional ASR.}
 Every attack targets the exact frozen rule in \eqref{eq:threshold}: ZOO receives monotonically rescaled scores aligned at $\tau_{\text{deploy}}$, while decision-based attacks receive exact binary decisions at $\tau_{\text{deploy}}$. Only initially detected attack rows (True Positives) enter the attack pool, so normal rows never distort the denominator. We measure \textbf{conditional Attack Success Rate (ASR)}: the fraction of tested True Positives flipped to Normal ($\hat{y}=0$) by a valid perturbation within the query budget.
 
-\paragraph{Source-Enclosing Box and Threat Models.}
-During our validation pilot, strict training bounds $[\text{dev\_min}_j, \text{dev\_max}_j]$ silently clipped out-of-range test values: $154/400$ failed attempts had zero normalized change yet nonzero physical distortion, and all $37{,}559$ validation attacks fell outside at least one training sensor bound due to sensor drift and attack excursions. To guarantee exact zero-perturbation reconstruction at every source sample $x_{\text{orig}}$, we defined a \textbf{source-enclosing development box} per mutable feature $j$:
+\paragraph{Perturbation Bounds and Threat Models.}
+Adversarial attacks normally keep each feature within its training minimum and maximum values ($[\text{min}_{\text{train},j}, \text{max}_{\text{train},j}]$). However, during our validation pilot, every validation attack row ($37{,}559$ rows) had at least one sensor outside the training range due to sensor drift or extreme attack states. Enforcing strict training bounds therefore clipped inputs before the attack even started ($154/400$ failed attempts changed the original sample even with zero perturbation).
+
+To avoid clipping while keeping bounds tight, we define a \textbf{source-enclosing box} for each editable feature $j$ of an attack sample $x_{\text{orig}}$:
 \begin{equation}
-  [\ell^{\text{eff}}_j,\, u^{\text{eff}}_j] = \big[\min(\text{dev\_min}_j, x_{\text{orig},j}),\; \max(\text{dev\_max}_j, x_{\text{orig},j})\big].
+  [\ell_j,\, u_j] = \big[\min(\text{min}_{\text{train},j},\, x_{\text{orig},j}),\; \max(\text{max}_{\text{train},j},\, x_{\text{orig},j})\big].
   \label{eq:box}
 \end{equation}
-Under \eqref{eq:box}, attacks cannot move features further outside training bounds than $x_{\text{orig}}$ already lies, but may shift them back toward normal ranges. We evaluate two separate threat models: a \textbf{primary sensor-only bounded} model editing only continuous sensors ($25$ full, $23$ refined) while keeping all discrete actuators strictly unchanged, and a \textbf{secondary unconstrained baseline} allowing continuous edits on all retained features ($43$ full, $35$ refined), which is mathematically informative but physically unrealizable for discrete actuators. Because \eqref{eq:box} imposes no distance cap relative to $x_{\text{orig}}$ and ignores plant physics, evasions indicate mathematical vulnerability rather than proven physical exploitability.
+In plain terms, if a sensor reading already lies within the training range, the attack must stay inside that range; if it already lies outside, the attack may pull it back toward normal values, but cannot push it any further outside. Because $x_{\text{orig}}$ is always inside $[\ell_j, u_j]$, zero perturbation always returns the exact original sample.
+
+Using \eqref{eq:box}, we evaluate two threat models:
+\begin{itemize}
+  \item \textbf{Primary (sensor-only):} Only continuous sensors can be changed ($25$ in the full set, $23$ in the refined set). All discrete actuators (pumps and valves) remain fixed at their original values.
+  \item \textbf{Secondary baseline (unconstrained):} All retained features can be changed continuously ($43$ full, $35$ refined). This serves only as a mathematical baseline, because making fractional edits to on/off actuators is impossible in a real plant.
+\end{itemize}
+Because \eqref{eq:box} does not cap how far a sensor can move inside $[\ell_j, u_j]$ and does not enforce physical plant equations, a successful evasion shows mathematical vulnerability of the classifier rather than a physically executable plant attack.
 
 \paragraph{Sampling, Query Cap, and Outcomes.}
 With seed $42$, we sample up to $30$ episode-balanced True Positives per model (all TPs when fewer than $30$) and reuse identical samples across all attacks and threat models ($265$ model-samples $\times 8 = 2{,}120$ final-test attempts). Each attempt allows at most $2{,}000$ oracle queries (separate from verification), with $40$ initialization draws (HopSkipJump, Boundary) or $40$ initial direction trials (Sign-OPT). Because refinement attacks can hit $2{,}000$ queries while shrinking a valid evasion, we report both \textbf{query-observed ASR} (any verified evasion within budget) and \textbf{ART-returned ASR} (ART's final candidate), alongside explicit counts of initialization failures and unsuccessful searches.
@@ -154,35 +171,59 @@ With seed $42$, we sample up to $30$ episode-balanced True Positives per model (
 \section{Experiments and Results}
 
 \subsection{Clean Generalization Across Partitions}
-\autoref{tab:clean_results} and \autoref{fig:clean_overview} present clean results across all ten models (\textbf{RQ1}).
+Tables~\ref{tab:clean_dev_val} and~\ref{tab:clean_final_test} and \autoref{fig:clean_overview} present clean results across all ten models (\textbf{RQ1}).
 
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
-\scriptsize
-\caption{Clean performance of all ten frozen SWaT~2015 models, ordered by development CV Attack F1. Final test prevalence is $3.78\%$ ($5{,}305/140{,}400$ rows, $10$ episodes; AP baseline $=0.038$; always-attack F1 $=0.073$).}
-\label{tab:clean_results}
-\setlength{\tabcolsep}{3.6pt}
-\begin{tabular}{r l l r r rr rr rrrrr}
+\footnotesize
+\caption{Development 5-fold CV and attack validation performance for all ten SWaT~2015 models, ordered by development cross-fitted Attack F1.}
+\label{tab:clean_dev_val}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{r l l r r rr rr}
 \toprule
-& & & & & \multicolumn{2}{c}{\textbf{Dev (5-Fold CV)}} & \multicolumn{2}{c}{\textbf{Attack Val.}} & \multicolumn{5}{c}{\textbf{Sealed Final Test ($140{,}400$ rows)}} \\
-\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-14}
-Rk & Config & Classifier & Feat & $\tau_{\text{dep}}$ & F1 & AP & F1 & F1$_{-\text{EP22}}$ & Acc. & F1 & AP & Rec. & Eps \\
+& & & & & \multicolumn{2}{c}{\textbf{Dev (5-Fold CV)}} & \multicolumn{2}{c}{\textbf{Attack Validation}} \\
+\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Rk & Classifier & Set & Feats & $\tau_{\text{deploy}}$ & F1 & AP & F1 & F1 (no \texttt{EP\_22}) \\
 \midrule
-1 & Full & \texttt{LogReg} & 43 & 0.858 & 0.457 & 0.509 & 0.930 & 0.676 & 0.964 & 0.128 & 0.188 & 0.069 & 3/10 \\
-2 & Ref. & \texttt{LogReg} & 35 & 0.868 & 0.449 & 0.499 & 0.930 & 0.679 & 0.964 & 0.110 & 0.173 & 0.059 & 2/10 \\
-3 & Ref. & \texttt{Transformer} & 35 & 0.952 & 0.305 & 0.422 & 0.934 & 0.754 & 0.966 & 0.209 & 0.235 & 0.120 & 3/10 \\
-4 & Full & \texttt{Transformer} & 43 & 0.989 & 0.286 & 0.388 & 0.919 & 0.212 & \textbf{0.968} & \textbf{0.289} & 0.229 & \textbf{0.173} & \textbf{4/10} \\
-5 & Full & \texttt{RF} & 43 & 0.205 & 0.164 & 0.208 & \textbf{0.952} & \textbf{0.770} & 0.964 & 0.187 & \textbf{0.319} & 0.110 & \textbf{4/10} \\
-6 & Ref. & \texttt{RF} & 35 & 0.223 & 0.139 & 0.224 & 0.948 & 0.694 & 0.964 & 0.188 & 0.271 & 0.111 & 3/10 \\
-7 & Full & \texttt{XGB} & 43 & 0.123 & 0.099 & 0.254 & 0.918 & 0.000 & 0.962 & 0.005 & 0.182 & 0.003 & 1/10 \\
-8 & Ref. & \texttt{XGB} & 35 & 0.094 & 0.092 & 0.244 & 0.883 & 0.000 & 0.962 & 0.004 & 0.224 & 0.002 & 1/10 \\
-9 & Full & \texttt{DT} & 43 & 0.594 & 0.047 & 0.079 & 0.919 & 0.005 & 0.965 & 0.202 & 0.137 & 0.117 & 2/10 \\
-10 & Ref. & \texttt{DT} & 35 & 0.594 & 0.047 & 0.079 & 0.919 & 0.005 & 0.965 & 0.202 & 0.137 & 0.117 & 2/10 \\
+1 & \texttt{LogReg} & Full & 43 & 0.858 & \textbf{0.457} & \textbf{0.509} & 0.930 & 0.676 \\
+2 & \texttt{LogReg} & Ref. & 35 & 0.868 & 0.449 & 0.499 & 0.930 & 0.679 \\
+3 & \texttt{Transformer} & Ref. & 35 & 0.952 & 0.305 & 0.422 & 0.934 & 0.754 \\
+4 & \texttt{Transformer} & Full & 43 & 0.989 & 0.286 & 0.388 & 0.919 & 0.212 \\
+5 & \texttt{RF} & Full & 43 & 0.205 & 0.164 & 0.208 & \textbf{0.952} & \textbf{0.770} \\
+6 & \texttt{RF} & Ref. & 35 & 0.223 & 0.139 & 0.224 & 0.948 & 0.694 \\
+7 & \texttt{XGB} & Full & 43 & 0.123 & 0.099 & 0.254 & 0.918 & 0.000 \\
+8 & \texttt{XGB} & Ref. & 35 & 0.094 & 0.092 & 0.244 & 0.883 & 0.000 \\
+9 & \texttt{DT} & Full & 43 & 0.594 & 0.047 & 0.079 & 0.919 & 0.005 \\
+10 & \texttt{DT} & Ref. & 35 & 0.594 & 0.047 & 0.079 & 0.919 & 0.005 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{Clean performance on the sealed final test partition ($140{,}400$ rows, $5{,}305$ attacks, $3.78\%$ prevalence, $10$ episodes; AP baseline $=0.038$; always-attack F1 $=0.073$). Models are listed in development-rank order.}
+\label{tab:clean_final_test}
+\setlength{\tabcolsep}{8.5pt}
+\begin{tabular}{l l r r r r r}
+\toprule
+Classifier & Set & Accuracy & Attack F1 & AP & Recall & Episodes \\
+\midrule
+\texttt{LogReg} & Full & 96.4\% & 0.128 & 0.188 & 6.9\% & 3/10 \\
+\texttt{LogReg} & Ref. & 96.4\% & 0.110 & 0.173 & 5.9\% & 2/10 \\
+\texttt{Transformer} & Ref. & 96.6\% & 0.209 & 0.235 & 12.0\% & 3/10 \\
+\texttt{Transformer} & Full & \textbf{96.8\%} & \textbf{0.289} & 0.229 & \textbf{17.3\%} & \textbf{4/10} \\
+\texttt{RF} & Full & 96.4\% & 0.187 & \textbf{0.319} & 11.0\% & \textbf{4/10} \\
+\texttt{RF} & Ref. & 96.4\% & 0.188 & 0.271 & 11.1\% & 3/10 \\
+\texttt{XGB} & Full & 96.2\% & 0.005 & 0.182 & 0.3\% & 1/10 \\
+\texttt{XGB} & Ref. & 96.2\% & 0.004 & 0.224 & 0.2\% & 1/10 \\
+\texttt{DT} & Full & 96.5\% & 0.202 & 0.137 & 11.7\% & 2/10 \\
+\texttt{DT} & Ref. & 96.5\% & 0.202 & 0.137 & 11.7\% & 2/10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig2_clean_performance_overview.pdf}
   \caption{Final-test clean performance: (a)~high accuracy despite low recall and Attack F1; (b)~episode coverage ($1$--$4/10$ per model).}
@@ -191,10 +232,11 @@ Rk & Config & Classifier & Feat & $\tau_{\text{dep}}$ & F1 & AP & F1 & F1$_{-\te
 
 Three findings stand out. First, every classifier reaches $96.2\%$--$96.8\%$ accuracy on the final test set largely because $96.22\%$ of rows are normal, while attack recall never exceeds $17.3\%$ ($919/5{,}305$ rows). Each model misses $6$--$9$ of the $10$ unseen episodes; across all ten models combined, $6$ episodes are detected by at least one model (only \texttt{EP\_34} by all ten) and $4$ (\texttt{EP\_27}, \texttt{EP\_29}, \texttt{EP\_32}, \texttt{EP\_35}) are missed by every model. Second, full validation F1 ($0.883$--$0.952$) is dominated by \texttt{EP\_22}; excluding \texttt{EP\_22} drops XGB and DT to F1 $\le 0.005$, anticipating XGB's near-zero final-test recall ($14$ full / $11$ refined TPs, $1/10$ episodes). Third, rankings shift over time: LogReg led development CV but dropped sharply on final test, where full Transformer achieved the best Attack F1 ($0.289$, $4/10$ episodes, $0.27$ false-alarm events/hour) and full RF achieved the highest AP ($0.319$, ROC-AUC $=0.823$, $4/10$ episodes, $0.99$ false-alarm events/hour).
 
+\FloatBarrier
 \subsection{Learning Curves and Feature Refinement}
 In classical ML, learning curves plot training and validation scores as training data grows: low scores on both curves suggest underfitting (high bias), whereas high training scores with much lower validation scores indicate overfitting or distribution shift. \autoref{fig:learning_curves} shows our 5-fold group-held-out curves at $25\%$, $50\%$, and $100\%$ of development training data. We interpret them descriptively rather than as a formal bias--variance split, because continuity groups contain different attack types. RF and XGB fit training folds nearly perfectly ($\text{AP} \approx 1.00$) already at $25\%$ data while validation AP remains flat ($0.21$--$0.25$) with high cross-fold spread ($\pm 0.20$--$0.30$): adding more rows from the same days does not resolve episode shift. DT stays limited under its shallow selected depth ($d=5$, training AP $\approx 0.54$, validation AP $=0.079$). Only the Transformer shows an upward validation trend from $25\%$ ($0.195$) to $100\%$ ($0.388$), though still with a wide train--validation gap ($0.511$) and high fold variance ($\pm 0.378$).
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig3_learning_curves.pdf}
   \caption{5-fold group-held-out learning curves (full physical, mean $\pm 1$~SD; dotted line = prevalence $0.0524$).}
@@ -203,64 +245,89 @@ In classical ML, learning curves plot training and validation scores as training
 
 Comparing full ($43$ features) vs.\ refined ($35$ features) representations (\autoref{fig:full_vs_refined}, \textbf{RQ2}), collinearity pruning did not consistently improve clean detection or robustness. On final test, pruning slightly lowered LogReg and Transformer F1, left RF and DT essentially unchanged, and raised XGB AP with recall still near zero. Under primary sensor-only attacks, refined Transformer showed higher decision-based ASR ($+0.20$ to $+0.37$, due to fewer initialization failures), while refined RF dropped on Sign-OPT ($-0.23$). Because full and refined models detect largely different test samples (sharing only $2/30$ sampled TPs for RF, $5/30$ for LogReg, and $9/30$ for Transformer), cross-representation ASR differences also reflect different tested populations.
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig4_full_vs_refined_comparison.pdf}
   \caption{Full ($43$) vs.\ refined ($35$) comparison on final test: (a)~clean F1 and AP; (b)~primary sensor-only ASR shift ($\text{Refined} - \text{Full}$) with shared sample counts.}
   \label{fig:full_vs_refined}
 \end{figure}
 
+\FloatBarrier
 \subsection{Black-Box Adversarial Evaluation on Final Test}
 All $2{,}120$ final-test attempts completed in $35.18$ minutes ($2{,}160{,}294$ oracle queries, zero errors, zero zero-perturbation discrepancies, $100\%$ actuator preservation in the primary setting), yielding $1{,}356$ query-observed evasions ($618$ clean stops + $738$ found before budget exhaustion), $584$ ART-returned evasions, $533$ initialization failures, and $231$ unsuccessful searches.
 
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \footnotesize
-\caption{Primary sensor-only adversarial results on final test (source-enclosing box, $2{,}000$ queries). Each attack lists query-observed conditional ASR (ART-returned ASR in parentheses) and mean found physical $L_2$ (ZOO) or initialization failures \texttt{IF} (decision-based).}
-\label{tab:adv_primary}
-\setlength{\tabcolsep}{4.2pt}
-\begin{tabular}{l r cc cc cc cc}
+\caption{Primary sensor-only adversarial evasion on final test: query-observed conditional Attack Success Rate (ASR) within the $2{,}000$-query budget (source-enclosing box). Each model is attacked only on its own clean True Positives (up to $n=30$ episode-balanced rows).}
+\label{tab:adv_asr}
+\setlength{\tabcolsep}{7pt}
+\begin{tabular}{l l r r r r r r}
 \toprule
-& Clean TP & \multicolumn{2}{c}{\textbf{ZOO}} & \multicolumn{2}{c}{\textbf{HopSkipJump}} & \multicolumn{2}{c}{\textbf{Boundary}} & \multicolumn{2}{c}{\textbf{Sign-OPT}} \\
-\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
-Model (Config) & ($n$, Eps) & ASR (ART) & $L_2$ & ASR (ART) & IF & ASR (ART) & IF & ASR (ART) & IF \\
+Classifier & Set & Clean TPs & Tested ($n$) & ZOO & HopSkipJump & Boundary & Sign-OPT \\
 \midrule
-\texttt{LogReg} (Full) & 368 (30, 3) & .83 (.83) & 9.2 & .93 (.93) & 2 & .97 (.00) & 1 & 1.00 (.00) & 0 \\
-\texttt{LogReg} (Ref.) & 314 (30, 2) & .80 (.80) & 8.9 & .93 (.93) & 2 & .97 (.00) & 1 & 1.00 (.00) & 0 \\
-\texttt{Transformer} (Ref.) & 635 (30, 3) & .67 (.67) & 17.4 & .57 (.57) & 13 & .53 (.00) & 14 & .87 (.00) & 4 \\
-\texttt{Transformer} (Full) & 919 (30, 4) & .77 (.73) & 78.9 & .20 (.20) & 24 & .17 (.00) & 25 & .67 (.00) & 10 \\
-\texttt{RF} (Full) & 581 (30, 4) & .60 (.53) & 6.2 & .00 (.00) & 30 & .00 (.00) & 30 & .40 (.00) & 18 \\
-\texttt{RF} (Ref.) & 587 (30, 3) & .57 (.47) & 26.7 & .00 (.00) & 30 & .00 (.00) & 30 & .17 (.00) & 25 \\
-\texttt{XGB} (Full) & 14 (14, 1) & 1.00 (.50) & 7.7 & 1.00 (1.00) & 0 & 1.00 (.00) & 0 & 1.00 (.00) & 0 \\
-\texttt{XGB} (Ref.) & 11 (11, 1) & 1.00 (.55) & 7.7 & 1.00 (1.00) & 0 & 1.00 (.00) & 0 & 1.00 (.00) & 0 \\
-\texttt{DT} (Full) & 623 (30, 2) & .00 (.00) & -- & 1.00 (1.00) & 0 & 1.00 (.00) & 0 & 1.00 (.00) & 0 \\
-\texttt{DT} (Ref.) & 623 (30, 2) & .00 (.00) & -- & 1.00 (1.00) & 0 & 1.00 (.00) & 0 & 1.00 (.00) & 0 \\
+\texttt{LogReg} & Full & 368 & 30 & 0.83 & 0.93 & 0.97 & 1.00 \\
+\texttt{LogReg} & Ref. & 314 & 30 & 0.80 & 0.93 & 0.97 & 1.00 \\
+\texttt{Transformer} & Ref. & 635 & 30 & 0.67 & 0.57 & 0.53 & 0.87 \\
+\texttt{Transformer} & Full & 919 & 30 & 0.77 & 0.20 & 0.17 & 0.67 \\
+\texttt{RF} & Full & 581 & 30 & 0.60 & 0.00 & 0.00 & 0.40 \\
+\texttt{RF} & Ref. & 587 & 30 & 0.57 & 0.00 & 0.00 & 0.17 \\
+\texttt{XGB} & Full & 14 & 14 & 1.00 & 1.00 & 1.00 & 1.00 \\
+\texttt{XGB} & Ref. & 11 & 11 & 1.00 & 1.00 & 1.00 & 1.00 \\
+\texttt{DT} & Full & 623 & 30 & 0.00 & 1.00 & 1.00 & 1.00 \\
+\texttt{DT} & Ref. & 623 & 30 & 0.00 & 1.00 & 1.00 & 1.00 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\caption{Primary sensor-only attack diagnostics: ZOO ART-returned ASR and mean found physical $L_2$ perturbation, plus initialization failures for decision-based attacks. For HopSkipJump, ART-returned ASR equals query-observed ASR on every model; for Boundary and Sign-OPT, ART-returned ASR is $0.00$ across all models due to budget exhaustion during refinement (Figures~\ref{fig:asr_heatmaps}--\ref{fig:outcomes}).}
+\label{tab:adv_diagnostics}
+\setlength{\tabcolsep}{6.5pt}
+\begin{tabular}{l l rr rrr}
+\toprule
+& & \multicolumn{2}{c}{\textbf{ZOO}} & \multicolumn{3}{c}{\textbf{Decision-Based Init.\ Failures}} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-7}
+Classifier & Set & ART-Ret.\ ASR & Mean $L_2$ & HopSkipJump & Boundary & Sign-OPT \\
+\midrule
+\texttt{LogReg} & Full & 0.83 & 9.2 & 2/30 & 1/30 & 0/30 \\
+\texttt{LogReg} & Ref. & 0.80 & 8.9 & 2/30 & 1/30 & 0/30 \\
+\texttt{Transformer} & Ref. & 0.67 & 17.3 & 13/30 & 14/30 & 4/30 \\
+\texttt{Transformer} & Full & 0.73 & 78.9 & 24/30 & 25/30 & 10/30 \\
+\texttt{RF} & Full & 0.53 & 6.2 & 30/30 & 30/30 & 18/30 \\
+\texttt{RF} & Ref. & 0.47 & 26.7 & 30/30 & 30/30 & 25/30 \\
+\texttt{XGB} & Full & 0.50 & 7.7 & 0/14 & 0/14 & 0/14 \\
+\texttt{XGB} & Ref. & 0.55 & 7.7 & 0/11 & 0/11 & 0/11 \\
+\texttt{DT} & Full & 0.00 & -- & 0/30 & 0/30 & 0/30 \\
+\texttt{DT} & Ref. & 0.00 & -- & 0/30 & 0/30 & 0/30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig5_adversarial_asr_heatmaps.pdf}
   \caption{Final-test conditional ASR heatmaps under (a)~primary sensor-only and (b)~secondary unconstrained baselines (query-observed above ART-returned).}
   \label{fig:asr_heatmaps}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig6_attack_outcome_breakdown.pdf}
   \caption{Outcome breakdown (full physical, primary sensor-only), separating search failure (DT under ZOO), initialization failure (RF, full Transformer), and budget exhaustion.}
   \label{fig:outcomes}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{figures/fig7_queries_and_perturbations.pdf}
   \caption{(a)~Query index of first valid evasion ($99.9\%$ of decision-based successes occur within $40$ queries). (b)~Found development-normalized $L_2$ perturbations under primary attacks (not globally minimal).}
   \label{fig:queries_pert}
 \end{figure}
 
-\autoref{tab:adv_primary} and Figures~\ref{fig:asr_heatmaps}--\ref{fig:queries_pert} reveal distinct model--attack interactions (\textbf{RQ3}--\textbf{RQ4}):
+Tables~\ref{tab:adv_asr} and~\ref{tab:adv_diagnostics} and Figures~\ref{fig:asr_heatmaps}--\ref{fig:queries_pert} reveal distinct model--attack interactions (\textbf{RQ3}--\textbf{RQ4}):
 \begin{itemize}
   \item \textbf{DT (ZOO vs.\ Decision-Based):} ZOO achieved $0/30$ ASR ($100\%$ unsuccessful search), while decision-based attacks achieved $30/30$. Because tree leaves output constant scores, small finite-difference steps often observe zero gradient (and step-size or boundary-clipping limits can also stall search), indicating an optimization limitation rather than real robustness, without isolating a single exclusive cause.
   \item \textbf{RF (Initialization Failure):} RF's $0/30$ HopSkipJump and Boundary rate comes entirely from initialization failure (\autoref{fig:outcomes}): $40$ uniform draws missed the normal region below $\tau_{\text{deploy}}\approx 0.21$. ZOO, requiring no boundary initialization, evades RF in $57\%$--$60\%$ of attempts, and Sign-OPT succeeds in $17\%$--$40\%$.
